@@ -127,13 +127,14 @@ returns trigger language plpgsql set search_path = pg_catalog
 as $$ begin new.updated_at = now(); return new; end $$;
 
 do $$
-declare t text;
+declare t text; p text;
 begin
  foreach t in array array['experiences','projects','skills','evidence','career_stories','opportunities','applications','career_direction']
  loop
+  p := case t when 'applications' then 'Own applications only' when 'career_direction' then 'Own career direction only' when 'career_stories' then 'Own stories only' when 'evidence' then 'Own evidence only' when 'experiences' then 'Own experiences only' when 'opportunities' then 'Own opportunities only' when 'projects' then 'Own projects only' else 'Own skills only' end;
   execute format('alter table public.%I enable row level security',t);
-  execute format('drop policy if exists %I on public.%I','Owner access',t);
-  execute format('create policy %I on public.%I for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))','Owner access',t);
+  execute format('drop policy if exists %I on public.%I',p,t);
+  execute format('create policy %I on public.%I for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))',p,t);
   execute format('revoke all on table public.%I from anon',t);
   execute format('grant select, insert, update, delete on table public.%I to authenticated',t);
   execute format('drop trigger if exists set_updated_at on public.%I',t);
