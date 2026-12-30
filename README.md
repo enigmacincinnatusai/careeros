@@ -1,40 +1,50 @@
 # Career OS
 
-A personal career workspace for building a career path, researching companies and opportunities, and preparing stronger applications.
+Career OS is a private workspace for career development, job applications, evidence-based CV tailoring, company research and independent ventures.
 
-## Current status
+## Current build
 
-This is an early application shell, not a finished product. It currently includes:
+The static web app is built with HTML/CSS/JavaScript and Supabase Auth + Postgres. It includes:
 
-- Email/password sign-up and sign-in with Supabase
-- Owner-scoped data access protected by Supabase Row Level Security
+- Private sign-in and account creation
 - Overview dashboard
-- Job Tracker
-- Experience Library
-- CV Workshop
-- Explore & Research
-- Independent Work
-- Initial create flows for opportunities and experiences
+- Job tracker with status pipeline and opportunity records
+- Experience Library for roles, achievements, projects, skills and interview stories
+- CV Workshop with profile selection, evidence selection, job-description comparison and print-to-PDF output
+- Explore & Research for companies, people and research notes
+- Independent Work for business ideas and experiments
 
-## Run locally
+The matching panel currently uses a transparent keyword-overlap baseline. The original Job Magician matching weights and automatic evidence selection are preserved in the private import staging source and are the next matching-engine integration task.
 
-Serve this directory with any static web server and open `index.html`. The app uses Supabase JS v2 from a CDN.
+## Run / deploy
 
-The browser uses a Supabase publishable key, which is designed for client-side use. Access to personal records must be enforced by database grants and Row Level Security. Never put a Supabase service-role key in browser code or commit personal career data to this repository.
+This is a static site. No build command is required.
 
-## Data and privacy
+- Netlify: import this repository and publish the repository root. `netlify.toml` already sets the publish directory to `.`.
+- Local: serve this directory with any static web server.
 
-Personal records belong in the authenticated user's Supabase account, not in GitHub. Source systems such as Notion and Job Magician should remain unchanged during migration. Imported records should preserve source provenance and be marked for review where dates or metrics conflict.
+## Supabase setup
+
+1. Create a Supabase project.
+2. Apply the migrations in `supabase/migrations` in filename order.
+3. Copy the project URL and publishable key into `app.js`.
+4. Add the deployed site's URL to Supabase Auth's Site URL and redirect URL allowlist.
+
+The browser uses only a publishable key. Never expose a service-role or secret key in frontend code.
+
+## Data model and privacy
+
+Personal data belongs in the signed-in user's Supabase account, not in this public repository. Every exposed personal table uses Row Level Security and owner-scoped policies. The source Notion and Job Magician exports should be preserved during migration, and imported facts should retain provenance and review flags.
 
 ## Roadmap
 
-- Import existing career experiences, projects, achievements, skills, stories and CV profiles
-- Import saved opportunities while preserving original source fields
-- Rebuild the Job Magician matching workflow in this interface
-- Improve CV layout and add reliable DOCX/PDF exports
-- Add company, founder and business-model research
-- Add independent-work and experiment tracking
+- Port the full Job Magician matching and profile-weighting logic
+- Finish import of existing Notion and Job Magician records
+- Improve CV editing and add reliable DOCX export
+- Expand application timeline, interview notes and follow-ups
+- Add richer research links between companies, founders, roles and business models
+- Add independent-work client and experiment tracking
 
-## Security
+## Status
 
-Before enabling public use, review Supabase RLS policies, auth settings, rate limits, and deployment configuration. Do not expose service-role credentials or personal user data.
+This is an active early build. The matching engine and data import are not yet complete.
