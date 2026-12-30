@@ -246,6 +246,10 @@ create policy "Own skills only" on public.skills for all to authenticated
 
 -- These functions are not API endpoints. Triggers/event triggers continue to work
 -- without granting direct RPC execution to browser roles.
-revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+do $ begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $;
 alter function public.set_updated_at() set search_path = pg_catalog;
 revoke execute on function public.set_updated_at() from public, anon, authenticated;
