@@ -48,3 +48,8 @@ Personal data belongs in the signed-in user's Supabase account, not in this publ
 ## Status
 
 This is an active early build. The matching engine and data import are not yet complete.
+
+
+## Product UX blueprint
+
+See [PRODUCT_UX.md](./PRODUCT_UX.md) for the complete product architecture, navigation, core user journeys, page-level UX, interaction principles, privacy requirements and phased acceptance criteria. The current interface is an early prototype and should not be treated as the finished Career OS experience.
