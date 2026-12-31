@@ -18,7 +18,7 @@ const pageMeta={
 function toast(message){const node=document.createElement("div");node.className="toast";node.textContent=message;$("toast-root").appendChild(node);setTimeout(()=>node.remove(),3200)}
 function setAuthMessage(t){$("auth-message").textContent=t||""}
 $("auth-form").addEventListener("submit",async e=>{e.preventDefault();setAuthMessage("Signing in…");const {error}=await db.auth.signInWithPassword({email:$("auth-email").value,password:$("auth-password").value});setAuthMessage(error?error.message:"")});
-$("sign-up").onclick=async()=>{const email=$("auth-email").value,password=$("auth-password").value;if(!email||password.length<8){setAuthMessage("Enter your email and a password with at least 8 characters.");return}setAuthMessage("Creating account…");const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin}});setAuthMessage(error?error.message:(data.session?"Account created.":"Account created. Check your email to confirm, then sign in."))};
+$("sign-up").onclick=async()=>{const email=$("auth-email").value,password=$("auth-password").value;if(!email||password.length<8){setAuthMessage("Enter your email and a password with at least 8 characters.");return}setAuthMessage("Creating account…");const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:new URL("./workspace.html",location.href).href}});setAuthMessage(error?error.message:(data.session?"Account created.":"Account created. Check your email to confirm, then sign in."))};
 $("sign-out").onclick=async()=>{await db.auth.signOut()};
 $("mobile-menu").onclick=()=>$("app").classList.toggle("menu-open");
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.page)));
