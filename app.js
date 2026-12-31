@@ -146,7 +146,7 @@ function parseStudioRequirements(text){
  const out=[];for(const line of lines){if(!out.some(x=>x.toLowerCase()===line.toLowerCase()))out.push(line);if(out.length>=12)break}return out;
 }
 function profileEvidenceScore(profile,ev){const w=profile?.keyword_weights||{};return (ev||[]).reduce((n,e)=>n+(e.metadata?.tag_codes||[]).reduce((a,t)=>a+(Number(w[t])||0),0),0)}
-function studioProfileRanking(profiles,job,evidence){const jd=tokenize([job?.title,job?.company,job?.job_description,job?.description,job?.requirements].join(" "));return [...profiles].map(p=>{const words=tokenize([p.name,p.headline,p.summary,(p.target_roles||[]).join(" ")].join(" "));return {...p,_rank:words.filter(w=>jd.includes(w)).length*3+profileEvidenceScore(p,evidence)}}).sort((a,b)=>b._rank-a._rank)}
+function studioProfileRanking(profiles,job,evidence){const jd=tokenize([job?.title,job?.company,job?.job_description,job?.description,job?.requirements].join(" "));return [...profiles].map(p=>{const words=tokenize([p.name,p.headline,p.summary,(p.target_roles||[]).join(" ")].join(" "));return {...p,_rank:words.filter(w=>jd.includes(w)).length*3+profileEvidenceScore(p,evidence)}}).sort((a,b)=>Number(!!a.manual_only)-Number(!!b.manual_only)||b._rank-a._rank)}
 function studioBulletText(e,style){const raw=String(e.title||e.description||"").replace(/\*\*/g,"").trim();if(style==="compact"&&raw.length>190)return raw.slice(0,187).replace(/\s+\S*$/,"")+"…";return raw}
 async function cvWorkshop(){
  const d=await allTables(["cv_profiles","opportunities","experiences","evidence","skills","projects","applications"]);
@@ -172,7 +172,7 @@ async function cvWorkshop(){
    state.selectedProfile=v.profile?.id||null;state.studioProfileName=v.profile?.name||"";
    state.studioHeadline=v.profile?.headline||null;state.studioSummary=v.profile?.summary??null;
    state.studioSkills=v.skills||[];state.studioReason=v.positioning_reason||"";
-   state.studioRequirements=v.requirements||state.studioRequirements;state.studioFormat=v.format||"classic";state.studioFormatManual=v.format_manual!==false;state.studioBulletStyle=v.bullet_style||"standard";state.studioSeededJob=state.selectedJob;
+   state.studioRequirements=v.requirements||state.studioRequirements;state.studioFormat=({ats:"classic",impact:"partnerships",portfolio:"projects"})[v.format]||v.format||"classic";state.studioFormatManual=v.format_manual===true;state.studioBulletStyle=v.bullet_style||"standard";state.studioSeededJob=state.selectedJob;
   }catch(e){console.warn("Could not read saved CV version",e)}
  }
  const match=job?matchJob({...job,job_description:state.studioJD||job.job_description||job.description}):{evidence:d.evidence||[],reasons:[]};
