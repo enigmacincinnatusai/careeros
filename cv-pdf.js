@@ -27,8 +27,8 @@ function buildCvPdf(bl,who,scale){
   }
   const rule=(c,wd)=>cur.push(`${col(c)} RG ${wd} w ${mx} ${y.toFixed(2)} m ${(W-mx).toFixed(2)} ${y.toFixed(2)} l S`);
   // Rule: one company never splits across pages. If it does not fit, the whole block starts on the next page.
-  const blockH=b=>b.k==="job"?15*s:b.k==="title"?11.8*s:b.k==="desc"?wrap(b.t,"i",8.8*s,cw).length*11.2*s:b.k==="b"?wrap(b.t,"n",9*s,cw-11).length*11.5*s:0;
-  const companyH=i=>{let h=blockH(bl[i]);for(let j=i+1;j<bl.length&&["title","desc","b"].includes(bl[j].k);j++)h+=blockH(bl[j]);return h};
+  const blockH=b=>b.k==="job"?15*s:b.k==="title"?11.8*s:b.k==="sub"?12.6*s:b.k==="desc"?wrap(b.t,"i",8.8*s,cw).length*11.2*s:b.k==="b"?wrap(b.t,"n",9*s,cw-11).length*11.5*s:0;
+  const companyH=i=>{let h=blockH(bl[i]);for(let j=i+1;j<bl.length&&["title","desc","sub","b"].includes(bl[j].k);j++)h+=blockH(bl[j]);return h};
   const keep=h=>{if(h<=H-top-bot&&y-h<bot)np()};
   bl.forEach((b,i)=>{
     if(b.k==="job")keep(companyH(i));
@@ -54,6 +54,7 @@ function buildCvPdf(bl,who,scale){
     else if(b.k==="kv")para("**"+b.l+"** "+b.t,"n",9.2*s,"#111111",11.8*s,mx,cw);
     else if(b.k==="job"||b.k==="proj"){if(b.k==="job"&&b.org===brk&&!pages.length)np();need((b.k==="proj"?58:46)*s);y-=(b.k==="job"?15:13)*s*air*air;const sz=(b.k==="job"?10:9.6)*s,l=b.org||b.name,d=b.dates||b.date;put(l,mx,"b",sz,ac);put(d,W-mx-wid(d,"n",sz*0.96),"n",sz*0.96,ac)}
     else if(b.k==="title"){y-=11.8*s;put(b.t,mx,"b",9.3*s,ac);if(b.loc)put("| "+b.loc,mx+wid(b.t+" ","b",9.3*s),"n",9*s,"#555555")}
+    else if(b.k==="sub"){need((12.6+23)*s);y-=12.6*s;put(b.t,mx,"b",9.1*s,"#333333")}
     else if(b.k==="desc")para(b.t,"i",8.8*s,"#333333",11.2*s*air,mx,cw);
     else if(b.k==="b"){const lead=11.5*s*air,sz=9*s;const lines=wrap(b.t,"n",sz,cw-11);need(lead*Math.min(lines.length,2));
       lines.forEach((line,i)=>{need(lead);y-=lead;if(i===0)put("•",mx+2,"n",sz,"#111111");let x=mx+11;line.forEach(p=>{put(p.t,x,p.st,sz,"#111111");x+=wid(p.t,p.st,sz)})})}

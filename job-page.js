@@ -34,7 +34,8 @@ function jpInitialCv(j){
   headline:saved?.headline||prepared?.headline||profile.headline||"",
   summary:saved?.summary??prepared?.summary??profile.summary??"",
   ids:ids.filter(id=>evidence.some(e=>e.id===id)),
-  copy:{...(prepared?.bullet_copy||{}),...(saved?.bullet_copy||{})}
+  copy:{...(prepared?.bullet_copy||{}),...(saved?.bullet_copy||{})},
+  group:{...(saved?.groups||prepared?.groups||{})}
  };
 }
 
@@ -64,7 +65,7 @@ function jpBlocks(){
   add("job","",{org:x.organization||x.title,dates:cvDates(x)});
   if(x.organization&&x.title)add("title",x.title,{loc:x.location||""});
   const about=prepared.desc?.[x.id]??x.summary;if(about)add("desc",about);
-  picked.filter(e=>e.experience_id===x.id).forEach(e=>add("b",jp.cv.copy[e.id]??e.title,{id:e.id}));
+  jpClusters(x.id).forEach(c=>{if(c.label)add("sub",c.label);c.items.forEach(e=>add("b",jp.cv.copy[e.id]??e.title,{id:e.id}))});
  });
  const school=experiences.filter(x=>x.experience_type==="education").sort(byDate);
  const typed=String(c.education||"").split("\n").filter(Boolean);
@@ -87,6 +88,7 @@ function jpSheet(blocks){
   if(b.k==="job")return '<div class="j"><span>'+esc(b.org)+"</span><span>"+esc(b.dates)+"</span></div>";
   if(b.k==="title")return '<div class="tt">'+esc(b.t)+(b.loc?" <i>| "+esc(b.loc)+"</i>":"")+"</div>";
   if(b.k==="desc")return '<div class="ds">'+esc(b.t)+"</div>";
+  if(b.k==="sub")return '<div class="sb">'+esc(b.t)+"</div>";
   if(b.k==="b")return '<div class="bu">'+jpRich(b.t)+"</div>";
   return "<p>"+esc(b.t)+"</p>";
  }).join("");
@@ -114,20 +116,41 @@ function jpJobTab(j){
 
 const jpWhy=id=>(deepOf(jpJob())?.requirements||[]).filter(r=>(r.evidence_ids||[]).includes(id)).map(r=>r.requirement).join("; ");
 
+// Picked bullets of one job, in CV order, clustered by their heading ("" = no heading).
+function jpClusters(xid){
+ const evidence=state.cache.evidence||[],out=[];
+ jp.cv.ids.forEach(id=>{const e=evidence.find(v=>v.id===id);if(!e||e.experience_id!==xid)return;
+  const label=jp.cv.group[id]||"";let c=out.find(v=>v.label===label);if(!c)out.push(c={label,items:[]});c.items.push(e)});
+ return out;
+}
+function jpSetOrder(clusters){
+ const ids=clusters.flatMap(c=>c.items.map(e=>e.id));
+ jp.cv.ids=[...jp.cv.ids.filter(id=>!ids.includes(id)),...ids];
+}
+const jpSwap=(list,i,step)=>{const k=i+step;if(i<0||k<0||k>=list.length)return false;[list[i],list[k]]=[list[k],list[i]];return true};
+function jpMove(xid,ci,bi,step){
+ const clusters=jpClusters(xid);
+ if(!jpSwap(bi<0?clusters:clusters[ci].items,bi<0?ci:bi,step))return;
+ jpSetOrder(clusters);jp.dirty=true;jpRender();
+}
+const jpArrows=(data,first,last,what)=>'<span class="jp-arrows"><button type="button" class="button small" data-jp-move="'+data+':-1" '+(first?"disabled":"")+' aria-label="Move '+what+' up">↑</button><button type="button" class="button small" data-jp-move="'+data+':1" '+(last?"disabled":"")+' aria-label="Move '+what+' down">↓</button></span>';
+
 function jpCvTab(){
  const c=jpContact(),evidence=(state.cache.evidence||[]).filter(usableInCv);
  const roles=(state.cache.experiences||[]).filter(x=>x.experience_type!=="education").sort((a,b)=>String(b.start_date||"").localeCompare(String(a.start_date||"")));
  const groups=roles.map(x=>{
   const items=evidence.filter(e=>e.experience_id===x.id);if(!items.length)return "";
-  const n=items.filter(e=>jp.cv.ids.includes(e.id)).length;
-  return '<details class="jp-role" '+(n?"open":"")+"><summary>"+esc(x.organization||x.title)+' <span class="tag">'+n+" used</span></summary>"+items.map(e=>{
-   const on=jp.cv.ids.includes(e.id);
-   return '<div class="jp-bullet"><input type="checkbox" data-jp-ev="'+e.id+'" '+(on?"checked":"")+' aria-label="Use this bullet">'+(on?'<textarea data-jp-copy="'+e.id+'" rows="3">'+esc(jp.cv.copy[e.id]??e.title)+"</textarea>":"<span>"+jpRich(e.title)+"</span>")+"</div>"+(on&&jpWhy(e.id)?'<div class="jp-why">Picked for: '+esc(jpWhy(e.id))+"</div>":"");
-  }).join("")+"</details>";
+  const clusters=jpClusters(x.id),n=clusters.reduce((a,c)=>a+c.items.length,0);
+  const labels=clusters.map(c=>c.label).filter(Boolean),listId="jp-g-"+x.id;
+  const used=clusters.map((c,ci)=>
+   (c.label?'<div class="jp-group"><input data-jp-rename="'+x.id+":"+ci+'" value="'+esc(c.label)+'" aria-label="Heading">'+jpArrows(x.id+":"+ci+":-1",ci===0,ci===clusters.length-1,"heading")+"</div>":"")+
+   c.items.map((e,bi)=>'<div class="jp-bullet"><input type="checkbox" data-jp-ev="'+e.id+'" checked aria-label="Use this bullet"><div class="jp-edit-bullet"><textarea data-jp-copy="'+e.id+'" rows="3">'+esc(jp.cv.copy[e.id]??e.title)+'</textarea><label class="jp-under">Heading <input list="'+listId+'" data-jp-group="'+e.id+'" value="'+esc(c.label)+'" placeholder="none"></label>'+(jpWhy(e.id)?'<div class="jp-why">Picked for: '+esc(jpWhy(e.id))+"</div>":"")+"</div>"+jpArrows(x.id+":"+ci+":"+bi,bi===0,bi===c.items.length-1,"bullet")+"</div>").join("")).join("");
+  const unused=items.filter(e=>!jp.cv.ids.includes(e.id)).map(e=>'<div class="jp-bullet"><input type="checkbox" data-jp-ev="'+e.id+'" aria-label="Use this bullet"><span>'+jpRich(e.title)+"</span></div>").join("");
+  return '<details class="jp-role" '+(n?"open":"")+"><summary>"+esc(x.organization||x.title)+' <span class="tag">'+n+' used</span></summary><datalist id="'+listId+'">'+labels.map(l=>'<option value="'+esc(l)+'">').join("")+"</datalist>"+used+(unused?'<div class="jp-unused">Not used</div>'+unused:"")+"</details>";
  }).join("");
  const detail=(k,label,area)=>'<div class="field"><label>'+label+"</label>"+(area?'<textarea data-jp-me="'+k+'" rows="3">'+esc(c[k])+"</textarea>":'<input data-jp-me="'+k+'" value="'+esc(c[k])+'">')+"</div>";
  const notes=deepOf(jpJob())?.cv?.notes||[];
- return '<section class="jp-col card"><h2>Your CV for this job</h2>'+(notes.length?'<div class="jp-notes"><strong>Why these picks</strong><ul>'+notes.map(n=>"<li>"+esc(n)+"</li>").join("")+"</ul></div>":"")+'<div class="field"><label>Headline</label><input id="jp-headline" value="'+esc(jp.cv.headline)+'"></div><div class="field"><label>Summary</label><textarea id="jp-summary" rows="5">'+esc(jp.cv.summary)+"</textarea></div><h3>Bullets</h3><p class=\"jp-hint\">Tick to add, edit the text directly. Text between ** ** prints in bold.</p>"+groups+
+ return '<section class="jp-col card"><h2>Your CV for this job</h2>'+(notes.length?'<div class="jp-notes"><strong>Why these picks</strong><ul>'+notes.map(n=>"<li>"+esc(n)+"</li>").join("")+"</ul></div>":"")+'<div class="field"><label>Headline</label><input id="jp-headline" value="'+esc(jp.cv.headline)+'"></div><div class="field"><label>Summary</label><textarea id="jp-summary" rows="5">'+esc(jp.cv.summary)+"</textarea></div><h3>Bullets</h3><p class=\"jp-hint\">Tick to add, edit the text directly, use ↑ ↓ to change the order. Type a heading under a bullet to group it. Text between ** ** prints in bold.</p>"+groups+
   '<details class="jp-role"><summary>Name and contact</summary>'+detail("name","Name")+detail("email","Email")+detail("phone","Phone")+detail("location","Location")+detail("link","Links")+detail("languages","Languages",true)+detail("education","Education (leave empty to use your career library)",true)+'<button class="button" id="jp-save-me">Save contact details</button></details></section>'+
   '<section class="jp-col jp-preview"><div class="jp-bar"><button class="button primary" id="jp-download">Download PDF</button><button class="button" id="jp-save-cv">Save CV</button><span id="jp-pages"></span></div><div class="jp-sheet" id="jp-sheet"></div></section>';
 }
@@ -151,7 +174,7 @@ async function jpUpdateJob(patch){
  Object.assign(jpJob(),patch);return true;
 }
 async function jpSaveCv(){
- const draft={headline:jp.cv.headline,summary:jp.cv.summary,evidence_ids:jp.cv.ids,bullet_copy:jp.cv.copy};
+ const draft={headline:jp.cv.headline,summary:jp.cv.summary,evidence_ids:jp.cv.ids,bullet_copy:jp.cv.copy,groups:jp.cv.group};
  const ok=await jpUpdateJob({fit_assessment:{...(jpJob().fit_assessment||{}),cv_draft:draft}});
  if(ok){jp.dirty=false;toast("CV saved for this job")}
  return ok;
@@ -174,6 +197,9 @@ function jpBind(){
  on("jp-summary",e=>{jp.cv.summary=e.target.value;jp.dirty=true;jpRefreshPreview()},"oninput");
  document.querySelectorAll("[data-jp-ev]").forEach(x=>x.onchange=()=>{jp.cv.ids=x.checked?[...jp.cv.ids,x.dataset.jpEv]:jp.cv.ids.filter(i=>i!==x.dataset.jpEv);jp.dirty=true;jpRender()});
  document.querySelectorAll("[data-jp-copy]").forEach(x=>x.oninput=()=>{jp.cv.copy[x.dataset.jpCopy]=x.value;jp.dirty=true;jpRefreshPreview()});
+ document.querySelectorAll("[data-jp-move]").forEach(x=>x.onclick=()=>{const [xid,ci,bi,step]=x.dataset.jpMove.split(":");jpMove(xid,+ci,+bi,+step)});
+ document.querySelectorAll("[data-jp-group]").forEach(x=>x.onchange=()=>{jp.cv.group[x.dataset.jpGroup]=x.value.trim();jp.dirty=true;jpRender()});
+ document.querySelectorAll("[data-jp-rename]").forEach(x=>x.onchange=()=>{const [xid,ci]=x.dataset.jpRename.split(":");jpClusters(xid)[+ci].items.forEach(e=>jp.cv.group[e.id]=x.value.trim());jp.dirty=true;jpRender()});
  on("jp-save-cv",jpSaveCv);
  on("jp-save-me",async()=>{
   const cv={...cvDetails()};document.querySelectorAll("[data-jp-me]").forEach(x=>cv[x.dataset.jpMe]=x.value.trim());
