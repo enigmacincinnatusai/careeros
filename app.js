@@ -112,7 +112,7 @@ async function experience(){
  const visibleCareerNotes=d.research_notes.filter(n=>String(n.subject_type||"").toLowerCase()==="career_context");
  const timeline=d.research_notes.filter(n=>String(n.subject_type||"").toLowerCase()==="timeline");
  const roleCards=d.experiences.map(x=>{
-  const bullets=String(x.responsibilities||"").split(/\r?\n+/).map(v=>v.replace(/^[-•*\\s]+/,"").trim()).filter(Boolean);
+  const bullets=String(x.responsibilities||"").split(/\r?\n+/).map(v=>v.trim().replace(/^[-•*]+/,"").replace(/[*]/g,"")).filter(Boolean);
   const linked=d.evidence.filter(e=>e.experience_id===x.id);
   const projects=d.projects.filter(p=>p.experience_id===x.id);
   return '<article class="card career-role-card"><div class="career-role-head"><div><div class="eyebrow">'+esc(x.organization||"EXPERIENCE")+'</div><h2>'+esc(x.title)+'</h2><p>'+esc(x.start_date||x.metadata?.original_dates||"")+(x.end_date?" – "+esc(x.end_date):x.is_current?" – Present":"")+'</p></div><button class="button small" data-edit="'+x.id+'">Edit role</button></div>'+
