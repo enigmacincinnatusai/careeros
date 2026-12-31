@@ -296,3 +296,6 @@ body.jp-open{overflow:hidden}
 
 .jp-group{display:flex;gap:8px;align-items:center;margin:14px 0 4px}.jp-group input{flex:1;font-weight:700}.jp-edit-bullet{flex:1;min-width:0}.jp-edit-bullet textarea{width:100%}.jp-under{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--muted);margin-top:3px}.jp-under input{flex:1;font-size:12px;padding:3px 8px}.jp-edit-bullet .jp-why{margin:3px 0 0}.jp-arrows{display:flex;flex-direction:column;gap:4px}.jp-group .jp-arrows{flex-direction:row}.jp-unused{font-size:11px;font-weight:700;color:var(--muted);margin:12px 0 2px}.jp-sheet .sb{font-weight:700;margin:6px 0 2px}
 .jp-under select{flex:1;font-size:12px;padding:3px 8px}
+.jp-formats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}.jp-format{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;font:inherit;cursor:pointer}.jp-format span{font-size:11px;color:var(--muted)}.jp-format.active{border-color:var(--green);background:var(--green-soft)}
+.jp-sheet .tg,.jp-sheet .j,.jp-sheet .tt,.jp-sheet h4,.jp-sheet .cols b{color:var(--cv-ac,#1F3864)}.jp-sheet h4{border-color:var(--cv-ac,#1F3864)}.jp-over{color:#b3261e;font-weight:600}
+@media(max-width:520px){.jp-formats{grid-template-columns:1fr}}
