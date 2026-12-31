@@ -63,7 +63,7 @@ function jpBlocks(){
  roles.forEach(x=>{
   add("job","",{org:x.organization||x.title,dates:cvDates(x)});
   if(x.organization&&x.title)add("title",x.title,{loc:x.location||""});
-  if(x.summary)add("desc",x.summary);
+  const about=prepared.desc?.[x.id]??x.summary;if(about)add("desc",about);
   picked.filter(e=>e.experience_id===x.id).forEach(e=>add("b",jp.cv.copy[e.id]??e.title,{id:e.id}));
  });
  const school=experiences.filter(x=>x.experience_type==="education").sort(byDate);
@@ -82,7 +82,7 @@ function jpSheet(blocks){
   if(b.k==="tag")return '<div class="tg">'+esc(b.t)+"</div>";
   if(b.k==="contact")return '<div class="ct">'+esc(b.t)+"</div>";
   if(b.k==="h")return "<h4>"+esc(b.t)+"</h4>";
-  if(b.k==="cols")return '<div class="cols">'+b.groups.map(g=>"<div><b>"+esc(g.l)+"</b>"+g.kw.map(k=>'<div class="bu">'+esc(k)+"</div>").join("")+"</div>").join("")+"</div>";
+  if(b.k==="cols")return '<div class="cols" style="grid-template-columns:repeat('+Math.min(4,b.groups.length)+',1fr)">'+b.groups.map(g=>"<div><b>"+esc(g.l)+"</b>"+g.kw.map(k=>'<div class="bu">'+esc(k)+"</div>").join("")+"</div>").join("")+"</div>";
   if(b.k==="kv")return "<p><b>"+esc(b.l)+"</b> "+esc(b.t)+"</p>";
   if(b.k==="job")return '<div class="j"><span>'+esc(b.org)+"</span><span>"+esc(b.dates)+"</span></div>";
   if(b.k==="title")return '<div class="tt">'+esc(b.t)+(b.loc?" <i>| "+esc(b.loc)+"</i>":"")+"</div>";
@@ -93,7 +93,8 @@ function jpSheet(blocks){
 }
 function jpPdf(){
  const blocks=jpBlocks(),who=jpContact().name||"CV";let r;
- for(const scale of [1,.97,.94,.91,.88]){r=buildCvPdf(blocks,who,scale);if(r.pages<=2)break}
+ const max=deepOf(jpJob())?.cv?.max_pages||2;
+ for(const scale of [1,.97,.94,.91,.88]){r=buildCvPdf(blocks,who,scale);if(r.pages<=max)break}
  return r;
 }
 function jpRefreshPreview(){
@@ -111,6 +112,8 @@ function jpJobTab(j){
  return '<section class="jp-col card">'+left+'</section><section class="jp-col card">'+right+"</section>";
 }
 
+const jpWhy=id=>(deepOf(jpJob())?.requirements||[]).filter(r=>(r.evidence_ids||[]).includes(id)).map(r=>r.requirement).join("; ");
+
 function jpCvTab(){
  const c=jpContact(),evidence=(state.cache.evidence||[]).filter(usableInCv);
  const roles=(state.cache.experiences||[]).filter(x=>x.experience_type!=="education").sort((a,b)=>String(b.start_date||"").localeCompare(String(a.start_date||"")));
@@ -119,11 +122,12 @@ function jpCvTab(){
   const n=items.filter(e=>jp.cv.ids.includes(e.id)).length;
   return '<details class="jp-role" '+(n?"open":"")+"><summary>"+esc(x.organization||x.title)+' <span class="tag">'+n+" used</span></summary>"+items.map(e=>{
    const on=jp.cv.ids.includes(e.id);
-   return '<div class="jp-bullet"><input type="checkbox" data-jp-ev="'+e.id+'" '+(on?"checked":"")+' aria-label="Use this bullet">'+(on?'<textarea data-jp-copy="'+e.id+'" rows="3">'+esc(jp.cv.copy[e.id]??e.title)+"</textarea>":"<span>"+jpRich(e.title)+"</span>")+"</div>";
+   return '<div class="jp-bullet"><input type="checkbox" data-jp-ev="'+e.id+'" '+(on?"checked":"")+' aria-label="Use this bullet">'+(on?'<textarea data-jp-copy="'+e.id+'" rows="3">'+esc(jp.cv.copy[e.id]??e.title)+"</textarea>":"<span>"+jpRich(e.title)+"</span>")+"</div>"+(on&&jpWhy(e.id)?'<div class="jp-why">Picked for: '+esc(jpWhy(e.id))+"</div>":"");
   }).join("")+"</details>";
  }).join("");
  const detail=(k,label,area)=>'<div class="field"><label>'+label+"</label>"+(area?'<textarea data-jp-me="'+k+'" rows="3">'+esc(c[k])+"</textarea>":'<input data-jp-me="'+k+'" value="'+esc(c[k])+'">')+"</div>";
- return '<section class="jp-col card"><h2>Your CV for this job</h2><div class="field"><label>Headline</label><input id="jp-headline" value="'+esc(jp.cv.headline)+'"></div><div class="field"><label>Summary</label><textarea id="jp-summary" rows="5">'+esc(jp.cv.summary)+"</textarea></div><h3>Bullets</h3><p class=\"jp-hint\">Tick to add, edit the text directly. Text between ** ** prints in bold.</p>"+groups+
+ const notes=deepOf(jpJob())?.cv?.notes||[];
+ return '<section class="jp-col card"><h2>Your CV for this job</h2>'+(notes.length?'<div class="jp-notes"><strong>Why these picks</strong><ul>'+notes.map(n=>"<li>"+esc(n)+"</li>").join("")+"</ul></div>":"")+'<div class="field"><label>Headline</label><input id="jp-headline" value="'+esc(jp.cv.headline)+'"></div><div class="field"><label>Summary</label><textarea id="jp-summary" rows="5">'+esc(jp.cv.summary)+"</textarea></div><h3>Bullets</h3><p class=\"jp-hint\">Tick to add, edit the text directly. Text between ** ** prints in bold.</p>"+groups+
   '<details class="jp-role"><summary>Name and contact</summary>'+detail("name","Name")+detail("email","Email")+detail("phone","Phone")+detail("location","Location")+detail("link","Links")+detail("languages","Languages",true)+detail("education","Education (leave empty to use your career library)",true)+'<button class="button" id="jp-save-me">Save contact details</button></details></section>'+
   '<section class="jp-col jp-preview"><div class="jp-bar"><button class="button primary" id="jp-download">Download PDF</button><button class="button" id="jp-save-cv">Save CV</button><span id="jp-pages"></span></div><div class="jp-sheet" id="jp-sheet"></div></section>';
 }
