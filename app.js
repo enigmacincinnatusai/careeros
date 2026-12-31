@@ -53,11 +53,12 @@ function addButton(label,action){return '<button class="button primary" data-act
 function bindAction(action,fn){document.querySelectorAll('[data-action="'+action+'"]').forEach(b=>b.onclick=fn)}
 async function overview(){
  const d=await allTables(["experiences","projects","evidence","skills","career_stories","opportunities","applications","companies","people","research_notes","business_ideas","experiments"]);
+ const visibleResearchNotes=d.research_notes.filter(n=>!["timeline","career_context"].includes(String(n.subject_type||"").toLowerCase()));
  $("job-count").textContent=d.opportunities.length||"";
  const active=d.opportunities.filter(x=>!["withdrawn","rejected","closed","archived"].includes(normalizeOpportunityStatus(x.status)));
  const recent=active.slice(0,5);
  const inProgress=d.applications.filter(x=>!["rejected","withdrawn","offer"].includes(String(x.status||"").toLowerCase()));
- const stats=[["Saved opportunities",d.opportunities.length,"Your opportunity pipeline"],["Applications",d.applications.length,"Applications and outcomes"],["Evidence points",d.evidence.length,"Reusable achievements"],["Research records",d.companies.length+d.people.length+d.research_notes.length,"People, companies and notes"]];
+ const stats=[["Saved opportunities",d.opportunities.length,"Your opportunity pipeline"],["Applications",d.applications.length,"Applications and outcomes"],["Evidence points",d.evidence.length,"Reusable achievements"],["Research records",d.companies.length+d.people.length+visibleResearchNotes.length,"People, companies and notes"]];
  $("page-content").innerHTML=heading("overview",'<button class="button" data-action="quick-research">+ Research something</button>'+addButton("+ Add opportunity","new-job"))+
  '<section class="home-welcome"><div><div class="eyebrow">YOUR CAREER WORKSPACE</div><h2>Make your next move<br>with better context.</h2><p>Your experience, opportunities and independent work belong in one connected system. Start with what needs your attention today.</p></div><div class="home-welcome-mark"><span>CO</span><small>CAREER<br>OPERATING SYSTEM</small></div></section>'+
  '<div class="home-section-head"><div><h2>Workspace overview</h2><p>Live counts from your career records.</p></div><span class="tag good">Connected workspace</span></div>'+
@@ -85,7 +86,7 @@ function field(id,label,value,type,options,full){let input="";if(type==="textare
 function readFields(names){const o={};names.forEach(n=>{const x=$("f-"+n);o[n]=x?.value?.trim()||null});return o}
 function openModal(title,body,onSave,saveLabel){$("modal-root").innerHTML='<div class="modal-backdrop" id="modal-backdrop"><div class="modal"><div class="modal-head"><h2>'+title+'</h2><button class="modal-close" id="modal-close">×</button></div>'+body+'<div class="modal-actions"><button class="button" id="modal-cancel">Cancel</button><button class="button primary" id="modal-save">'+(saveLabel||"Save record")+'</button></div><div class="form-message" id="modal-message"></div></div></div>';const close=()=>$("modal-root").innerHTML="";$("modal-close").onclick=close;$("modal-cancel").onclick=close;$("modal-backdrop").onclick=e=>{if(e.target.id==="modal-backdrop")close()};$("modal-save").onclick=async()=>{const b=$("modal-save");b.disabled=true;b.textContent="Saving…";try{await onSave();close()}catch(e){$("modal-message").textContent=e.message;b.disabled=false;b.textContent=saveLabel||"Save record"}}}
 async function saveRecord(table,row,id){row.user_id=state.user.id;let q=id?db.from(table).update(row).eq("id",id):db.from(table).insert(row);const {error}=await q;if(error)throw error;if(table==="opportunities"&&id&&row.status){const linked=await db.from("applications").update({status:normalizeOpportunityStatus(row.status)}).eq("opportunity_id",id);if(linked.error)throw linked.error}toast("Saved");await go(state.page)}
-function openStudioForJob(id){state.selectedJob=id;state.studioTargetJobId=id;state.studioJobId=null;state.studioStep="job";go("cv")}
+function openStudioForJob(id){state.selectedJob=id;state.studioTargetJobId=id;state.studioExplicitEmptyJob=false;state.studioJobId=null;state.studioStep="job";go("cv")}
 async function jobDetail(id){
  const j=(state.cache.opportunities||[]).find(x=>x.id===id);if(!j)return;
  state.selectedJob=id;
@@ -123,8 +124,9 @@ function studioProfileRanking(profiles,job,evidence){const jd=tokenize([job?.tit
 function studioBulletText(e,style){const raw=String(e.title||e.description||"").replace(/\*\*/g,"").trim();if(style==="compact"&&raw.length>190)return raw.slice(0,187).replace(/\s+\S*$/,"")+"…";return raw}
 async function cvWorkshop(){
  const d=await allTables(["cv_profiles","opportunities","experiences","evidence","skills","projects","applications"]);
- const requested=state.studioTargetJobId||state.selectedJob;
- if(requested&&d.opportunities.some(j=>j.id===requested))state.selectedJob=requested;
+ const requested=state.studioTargetJobId;
+ if(state.studioExplicitEmptyJob)state.selectedJob="";
+ else if(requested&&d.opportunities.some(j=>j.id===requested))state.selectedJob=requested;
  else if(!state.selectedJob)state.selectedJob=d.opportunities.find(j=>["to_apply","to_review"].includes(normalizeOpportunityStatus(j.status)))?.id||"";
  const job=d.opportunities.find(j=>j.id===state.selectedJob)||null;
  if(state.studioJobId!==state.selectedJob){
@@ -198,7 +200,7 @@ async function cvWorkshop(){
  $("page-content").innerHTML=heading("cv",'<button class="button" id="studio-back">Back to pipeline</button>')+nav+'<div class="studio-layout">'+left+panel+right+'</div>';
  document.querySelectorAll("[data-studio-step]").forEach(b=>b.onclick=()=>{state.studioStep=b.dataset.studioStep;cvWorkshop()});
  if($("studio-back"))$("studio-back").onclick=()=>go("jobs");
- if($("studio-job"))$("studio-job").onchange=()=>{state.selectedJob=$("studio-job").value;state.studioTargetJobId=state.selectedJob;state.studioJobId=null;cvWorkshop()};
+ if($("studio-job"))$("studio-job").onchange=()=>{state.selectedJob=$("studio-job").value;state.studioTargetJobId=state.selectedJob;state.studioExplicitEmptyJob=!state.selectedJob;state.studioJobId=null;cvWorkshop()};
  if($("studio-analyse"))$("studio-analyse").onclick=async()=>{state.studioJD=$("studio-jd").value;const url=$("studio-url").value.trim(),current=d.opportunities.find(x=>x.id===state.selectedJob);if(!state.selectedJob){const title=state.studioJD.split("\n").map(x=>x.trim()).find(x=>x.length>4)?.slice(0,120)||"New opportunity";const {data,error}=await db.from("opportunities").insert({user_id:state.user.id,title,company:"",url:url||null,job_description:state.studioJD,description:state.studioJD,status:"to_review",opportunity_type:"job",source_system:"user_input"}).select("*").single();if(error){toast(error.message);return}state.selectedJob=data.id;state.studioTargetJobId=data.id;state.cache.opportunities=[data,...d.opportunities]}else if(current){const {error}=await db.from("opportunities").update({job_description:state.studioJD,description:state.studioJD,url:url||current.url}).eq("id",current.id);if(error){toast(error.message);return}state.cache.opportunities=d.opportunities.map(x=>x.id===current.id?{...current,job_description:state.studioJD,description:state.studioJD,url:url||current.url}:x)}state.studioRequirements=parseStudioRequirements(state.studioJD);state.studioStep="requirements";state.studioJobId=state.selectedJob;cvWorkshop()};
  if($("studio-add-req"))$("studio-add-req").onclick=()=>{const v=$("studio-new-req").value.trim();if(v){state.studioRequirements=[...requirements,v];cvWorkshop()}};
  if($("studio-to-experiences"))$("studio-to-experiences").onclick=()=>{state.studioStep="experiences";cvWorkshop()};
