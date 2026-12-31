@@ -225,3 +225,26 @@ body{font-size:14px;line-height:1.55;color:#17211d;background:#f3f4f2}
 .studio-paper ul{display:grid;gap:7px;padding-left:18px}
 .studio-paper li{line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:760px){.studio-format-grid,.studio-skill-grid{grid-template-columns:1fr}.studio-format-card{min-height:0}}
+
+
+/* Application CV templates rebuilt from the original Job Magician layout logic */
+.cv-role{margin:0 0 13px;break-inside:avoid}
+.cv-role-head{display:flex;justify-content:space-between;align-items:baseline;gap:14px}
+.cv-role-head strong{font-size:10.5px;color:#1e2b25}
+.cv-role-head span{font-size:9px;color:#68766e;white-space:nowrap}
+.cv-role-org{font-size:9.5px;font-weight:650;color:#426252;margin:2px 0 4px}
+.cv-role-summary{font-size:9.5px!important;color:#59665e;margin:3px 0 5px}
+.cv-role ul{margin:4px 0 0;padding-left:16px;display:grid;gap:4px}
+.cv-role li{font-size:9.5px!important;line-height:1.48!important;margin:0!important;break-inside:avoid}
+.studio-paper.cv-template-classic h3{color:#1f3864;border-color:#cbd5e3}
+.studio-paper.cv-template-partnerships h3{color:#b65318;border-color:#ead5c7}
+.studio-paper.cv-template-projects h3{color:#246044;border-color:#c9dfd0}
+.studio-paper.cv-template-partnerships .cv-role-org{color:#a54d1b}
+.studio-paper.cv-template-projects .cv-role-org{color:#286349}
+.profile-template-note{display:block;font-style:normal;font-size:9px;color:#6e7b73;margin-top:5px}
+@media print{
+ .studio-paper{width:100%;max-width:none;padding:0!important}
+ .cv-role{break-inside:avoid}
+ .studio-paper h3{break-after:avoid}
+ .studio-paper ul{break-inside:auto}
+}
