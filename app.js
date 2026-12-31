@@ -144,7 +144,7 @@ async function cvWorkshop(){
    state.selectedProfile=v.profile?.id||null;state.studioProfileName=v.profile?.name||"";
    state.studioHeadline=v.profile?.headline||null;state.studioSummary=v.profile?.summary??null;
    state.studioSkills=v.skills||[];state.studioReason=v.positioning_reason||"";
-   state.studioRequirements=v.requirements||state.studioRequirements;state.studioFormat=v.format||"ats";state.studioBulletStyle=v.bullet_style||"standard";
+   state.studioRequirements=v.requirements||state.studioRequirements;state.studioFormat=v.format||"ats";state.studioBulletStyle=v.bullet_style||"standard";state.studioSeededJob=state.selectedJob;
   }catch(e){console.warn("Could not read saved CV version",e)}
  }
  const match=job?matchJob({...job,job_description:state.studioJD||job.job_description||job.description}):{evidence:d.evidence||[],reasons:[]};
@@ -228,9 +228,9 @@ async function research(){
  $("page-content").innerHTML=heading("research",addButton("+ Add research note","add-note"))+
  '<div class="research-overview"><section class="card research-side"><div class="card-header"><h2>Companies</h2><button class="text-link" data-add-company>+ Add</button></div><div class="list">'+(d.companies.map(c=>'<div class="list-row"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.industry||c.business_model||"")+'</p></div></div>').join("")||empty("No companies yet","Save companies you want to understand."))+'</div></section>'+
  '<section class="card research-side"><div class="card-header"><h2>People</h2><button class="text-link" data-add-person>+ Add</button></div><div class="list">'+(d.people.map(p=>'<div class="list-row"><div><h3>'+esc(p.full_name)+'</h3><p>'+esc(p.role||"")+'</p></div></div>').join("")||empty("No people yet","Track founders, operators and teams."))+'</div></section>'+
- '<section class="card research-side research-count"><div class="eyebrow">KNOWLEDGE BASE</div><strong>'+d.research_notes.length+'</strong><span>Research notes</span><p>Connect what you learn to a company, person or career question.</p></section></div>'+
+ '<section class="card research-side research-count"><div class="eyebrow">KNOWLEDGE BASE</div><strong>'+notes.length+'</strong><span>Research notes</span><p>Connect what you learn to a company, person or career question.</p></section></div>'+
  '<section class="card research-library"><div class="section-toolbar research-toolbar"><div><div class="eyebrow">YOUR KNOWLEDGE BASE</div><h2>Research library</h2></div><div class="research-tools"><input class="search-input" id="research-search" placeholder="Search notes, topics, sources…" value="'+esc(state.researchSearch||"")+'"><button class="button primary" data-action="add-note">+ New note</button></div></div>'+
- '<div class="research-results-meta">'+notes.length+' of '+d.research_notes.length+' notes</div>'+
+ '<div class="research-results-meta">'+notes.length+' of '+notes.length+' notes</div>'+
  '<div class="research-notes-grid">'+(notes.map(n=>'<article class="research-card"><div class="eyebrow">'+esc(n.subject_type||"RESEARCH")+(n.subject_name?' · '+esc(n.subject_name):"")+'</div><h3>'+esc(n.title||"Untitled note")+'</h3><p>'+esc((n.content||"").slice(0,420))+'</p><div class="research-card-footer">'+(n.source_title?'<span>'+esc(n.source_title)+'</span>':"<span>Research note</span>")+'<button class="text-link" data-edit-note="'+n.id+'">Open / edit →</button></div>'+(n.source_url?'<a class="research-source" href="'+esc(n.source_url)+'" target="_blank" rel="noopener">Open source ↗</a>':"")+'</article>').join("")||'<div class="empty-state research-empty"><strong>'+(q?"No matching notes":"Your research library is empty")+'</strong>'+(q?"Try another search term.":"Save useful findings, company research and market observations here.")+'</div>')+'</div></section>';
  $("page-content").querySelector("[data-add-company]").onclick=()=>researchModal("companies");
  $("page-content").querySelector("[data-add-person]").onclick=()=>researchModal("people");
