@@ -27,7 +27,25 @@ async function boot(){const {data:{session}}=await db.auth.getSession();state.us
 function showAuth(signedIn){$("auth-screen").classList.toggle("hidden",signedIn);$("app").classList.toggle("hidden",!signedIn)}
 async function rows(table,order="created_at"){const {data,error}=await db.from(table).select("*").order(order,{ascending:false}).limit(500);if(error)throw error;state.cache[table]=data||[];return state.cache[table]}
 async function allTables(tables){const results=await Promise.all(tables.map(t=>rows(t).catch(e=>{console.warn(t,e.message);return []})));return Object.fromEntries(tables.map((t,i)=>[t,results[i]]))}
-async function go(page){state.page=page;state.search="";document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$("breadcrumb").textContent="WORKSPACE / "+pageMeta[page][0];$("page-content").innerHTML='<div class="loading"><span class="spinner"></span>Loading…</div>';try{if(page==="overview")await overview();if(page==="jobs")await jobs();if(page==="experience")await experience();if(page==="cv")await cvWorkshop();if(page==="directions")await careerDirections();if(page==="research")await research();if(page==="independent")await independent();if(page==="settings")await settingsPage()}catch(e){$("page-content").innerHTML='<div class="card"><strong>Could not load this section</strong><p class="form-message">'+esc(e.message)+'</p></div>'}}
+async function go(page){
+ state.page=page;state.search="";
+ document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+ $("breadcrumb").textContent="WORKSPACE / "+pageMeta[page][0];
+ $("page-content").innerHTML='<div class="loading"><span class="spinner"></span>Loading…</div>';
+ try{
+  if(page==="overview")await overview();
+  if(page==="jobs")await jobs();
+  if(page==="experience")await experience();
+  if(page==="cv")await cvWorkshop();
+  if(page==="directions")await careerDirections();
+  if(page==="research")await research();
+  if(page==="independent")await independent();
+  if(page==="settings")await settingsPage();
+ }catch(e){
+  console.error("Career OS page load failed:",e);
+  $("page-content").innerHTML='<div class="card"><strong>Could not load this section</strong><p class="form-message">'+esc(e.message)+'</p><details><summary>Technical details</summary><pre class="error-detail">'+esc(e.stack||String(e))+'</pre></details><button class="button" onclick="location.reload()">Reload workspace</button></div>';
+ }
+}
 function heading(page,actions){const m=pageMeta[page];return '<div class="page-heading"><div><div class="eyebrow">'+m[0]+'</div><h1>'+m[1]+'</h1><p>'+m[2]+'</p></div><div class="button-row">'+(actions||"")+'</div></div>'}
 function metric(label,value,foot){return '<div class="card metric"><div class="metric-label">'+label+'</div><div class="metric-value">'+value+'</div><div class="metric-foot">'+foot+'</div></div>'}
 function empty(title,copy,button){return '<div class="empty-state"><strong>'+title+'</strong>'+copy+(button||"")+'</div>'}
