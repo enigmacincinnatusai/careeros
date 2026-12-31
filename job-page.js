@@ -18,6 +18,11 @@ function jpClose(){
  $("modal-root").innerHTML="";document.body.classList.remove("jp-open");go(state.page);
 }
 
+// Each bullet can carry a default heading and wordings per job direction (evidence.metadata).
+const jpWordings={full:"Full",customer:"Customer success",sales:"Sales",product:"Product"};
+const jpDirection=name=>/customer|account|adoption/i.test(name||"")?"customer":/sales|partner/i.test(name||"")?"sales":/product|commerce/i.test(name||"")?"product":"full";
+const jpWording=(e,key)=>e.metadata?.versions?.[key]??(key==="full"?e.title:null);
+
 function jpInitialCv(j){
  const saved=j.fit_assessment?.cv_draft,prepared=deepOf(j)?.cv;
  const evidence=(state.cache.evidence||[]).filter(usableInCv);
@@ -30,12 +35,14 @@ function jpInitialCv(j){
    .sort((a,b)=>String(b.start_date||"").localeCompare(String(a.start_date||""))).slice(0,5)
    .flatMap(x=>ranked.filter(e=>e.experience_id===x.id).slice(0,2).map(e=>e.id));
  }
+ const direction=jpDirection(profile.name),byDefault={},heading={};
+ evidence.forEach(e=>{const text=e.metadata?.versions?.[direction]??e.metadata?.versions?.full;if(text)byDefault[e.id]=text;if(e.metadata?.direction)heading[e.id]=e.metadata.direction});
  return {
   headline:saved?.headline||prepared?.headline||profile.headline||"",
   summary:saved?.summary??prepared?.summary??profile.summary??"",
   ids:ids.filter(id=>evidence.some(e=>e.id===id)),
-  copy:{...(prepared?.bullet_copy||{}),...(saved?.bullet_copy||{})},
-  group:{...(saved?.groups||prepared?.groups||{})}
+  copy:{...byDefault,...(prepared?.bullet_copy||{}),...(saved?.bullet_copy||{})},
+  group:{...heading,...(saved?.groups||prepared?.groups||{})}
  };
 }
 
@@ -65,7 +72,8 @@ function jpBlocks(){
   add("job","",{org:x.organization||x.title,dates:cvDates(x)});
   if(x.organization&&x.title)add("title",x.title,{loc:x.location||""});
   const about=prepared.desc?.[x.id]??x.summary;if(about)add("desc",about);
-  jpClusters(x.id).forEach(c=>{if(c.label)add("sub",c.label);c.items.forEach(e=>add("b",jp.cv.copy[e.id]??e.title,{id:e.id}))});
+  const clusters=jpClusters(x.id),headed=clusters.reduce((a,c)=>a+c.items.length,0)>=3;
+  clusters.forEach(c=>{if(headed&&c.label)add("sub",c.label);c.items.forEach(e=>add("b",jp.cv.copy[e.id]??e.title,{id:e.id}))});
  });
  const school=experiences.filter(x=>x.experience_type==="education").sort(byDate);
  const typed=String(c.education||"").split("\n").filter(Boolean);
@@ -135,6 +143,12 @@ function jpMove(xid,ci,bi,step){
 }
 const jpArrows=(data,first,last,what)=>'<span class="jp-arrows"><button type="button" class="button small" data-jp-move="'+data+':-1" '+(first?"disabled":"")+' aria-label="Move '+what+' up">↑</button><button type="button" class="button small" data-jp-move="'+data+':1" '+(last?"disabled":"")+' aria-label="Move '+what+' down">↓</button></span>';
 
+function jpPicker(e){
+ if(!e.metadata?.versions)return "";
+ const now=jp.cv.copy[e.id]??e.title,keys=Object.keys(jpWordings).filter(k=>jpWording(e,k)!=null),current=keys.find(k=>jpWording(e,k)===now);
+ return '<label class="jp-under">Wording <select data-jp-wording="'+e.id+'">'+(current?"":'<option value="" selected>Your own edit</option>')+keys.map(k=>'<option value="'+k+'" '+(k===current?"selected":"")+">"+jpWordings[k]+"</option>").join("")+"</select></label>";
+}
+
 function jpCvTab(){
  const c=jpContact(),evidence=(state.cache.evidence||[]).filter(usableInCv);
  const roles=(state.cache.experiences||[]).filter(x=>x.experience_type!=="education").sort((a,b)=>String(b.start_date||"").localeCompare(String(a.start_date||"")));
@@ -144,7 +158,7 @@ function jpCvTab(){
   const labels=clusters.map(c=>c.label).filter(Boolean),listId="jp-g-"+x.id;
   const used=clusters.map((c,ci)=>
    (c.label?'<div class="jp-group"><input data-jp-rename="'+x.id+":"+ci+'" value="'+esc(c.label)+'" aria-label="Heading">'+jpArrows(x.id+":"+ci+":-1",ci===0,ci===clusters.length-1,"heading")+"</div>":"")+
-   c.items.map((e,bi)=>'<div class="jp-bullet"><input type="checkbox" data-jp-ev="'+e.id+'" checked aria-label="Use this bullet"><div class="jp-edit-bullet"><textarea data-jp-copy="'+e.id+'" rows="3">'+esc(jp.cv.copy[e.id]??e.title)+'</textarea><label class="jp-under">Heading <input list="'+listId+'" data-jp-group="'+e.id+'" value="'+esc(c.label)+'" placeholder="none"></label>'+(jpWhy(e.id)?'<div class="jp-why">Picked for: '+esc(jpWhy(e.id))+"</div>":"")+"</div>"+jpArrows(x.id+":"+ci+":"+bi,bi===0,bi===c.items.length-1,"bullet")+"</div>").join("")).join("");
+   c.items.map((e,bi)=>'<div class="jp-bullet"><input type="checkbox" data-jp-ev="'+e.id+'" checked aria-label="Use this bullet"><div class="jp-edit-bullet"><textarea data-jp-copy="'+e.id+'" rows="3">'+esc(jp.cv.copy[e.id]??e.title)+'</textarea>'+jpPicker(e)+'<label class="jp-under">Heading <input list="'+listId+'" data-jp-group="'+e.id+'" value="'+esc(c.label)+'" placeholder="none"></label>'+(jpWhy(e.id)?'<div class="jp-why">Picked for: '+esc(jpWhy(e.id))+"</div>":"")+"</div>"+jpArrows(x.id+":"+ci+":"+bi,bi===0,bi===c.items.length-1,"bullet")+"</div>").join("")).join("");
   const unused=items.filter(e=>!jp.cv.ids.includes(e.id)).map(e=>'<div class="jp-bullet"><input type="checkbox" data-jp-ev="'+e.id+'" aria-label="Use this bullet"><span>'+jpRich(e.title)+"</span></div>").join("");
   return '<details class="jp-role" '+(n?"open":"")+"><summary>"+esc(x.organization||x.title)+' <span class="tag">'+n+' used</span></summary><datalist id="'+listId+'">'+labels.map(l=>'<option value="'+esc(l)+'">').join("")+"</datalist>"+used+(unused?'<div class="jp-unused">Not used</div>'+unused:"")+"</details>";
  }).join("");
@@ -200,6 +214,7 @@ function jpBind(){
  document.querySelectorAll("[data-jp-move]").forEach(x=>x.onclick=()=>{const [xid,ci,bi,step]=x.dataset.jpMove.split(":");jpMove(xid,+ci,+bi,+step)});
  document.querySelectorAll("[data-jp-group]").forEach(x=>x.onchange=()=>{jp.cv.group[x.dataset.jpGroup]=x.value.trim();jp.dirty=true;jpRender()});
  document.querySelectorAll("[data-jp-rename]").forEach(x=>x.onchange=()=>{const [xid,ci]=x.dataset.jpRename.split(":");jpClusters(xid)[+ci].items.forEach(e=>jp.cv.group[e.id]=x.value.trim());jp.dirty=true;jpRender()});
+ document.querySelectorAll("[data-jp-wording]").forEach(x=>x.onchange=()=>{const e=(state.cache.evidence||[]).find(v=>v.id===x.dataset.jpWording),text=jpWording(e,x.value);if(text==null)return;jp.cv.copy[e.id]=text;jp.dirty=true;jpRender()});
  on("jp-save-cv",jpSaveCv);
  on("jp-save-me",async()=>{
   const cv={...cvDetails()};document.querySelectorAll("[data-jp-me]").forEach(x=>cv[x.dataset.jpMe]=x.value.trim());
