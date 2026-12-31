@@ -218,6 +218,7 @@ async function cvWorkshop(){
   state.studioFormat="classic";state.studioFormatManual=false;state.studioBulletStyle="standard";
  }
  const profiles=d.cv_profiles||[],saved=d.applications.find(a=>a.opportunity_id===job?.id);
+ const requirements=state.studioRequirements||[];
  if(saved?.cv_version&&state.studioLoadedApplication!==saved.id){
   try{const v=JSON.parse(saved.cv_version);state.studioLoadedApplication=saved.id;
    state.cvBullets=(v.selected_evidence||[]).map(x=>x.id);
@@ -255,7 +256,7 @@ async function cvWorkshop(){
    return score(b)-score(a);
   }).slice(0,2).map(e=>e.id));
  }
- const step=state.studioStep||"job",selected=state.cvBullets||[],selectedExperiences=state.studioExperienceIds||[],selectedProjects=state.studioProjectIds||[],requirements=state.studioRequirements||[];
+ const step=state.studioStep||"job",selected=state.cvBullets||[],selectedExperiences=state.studioExperienceIds||[],selectedProjects=state.studioProjectIds||[];
  const steps=[["job","Job"],["requirements","Requirements"],["experiences","Experiences"],["projects","Projects"],["evidence","Evidence & bullets"],["positioning","Direction"],["editor","CV editor"],["preview","Preview"]];
  const nav='<div class="studio-steps">'+steps.map((x,i)=>'<button class="studio-step '+(step===x[0]?"active":"")+'" data-studio-step="'+x[0]+'"><small>0'+(i+1)+'</small>'+x[1]+'</button>').join("")+'</div>';
  const reqRows=requirements.map((req,i)=>{
