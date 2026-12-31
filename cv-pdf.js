@@ -26,8 +26,13 @@ function buildCvPdf(bl,who,scale){
     wrap(t,base,sz,width).forEach(line=>{need(lead);y-=lead;let x=x0;line.forEach(p=>{put(p.t,x,p.st,sz,c);x+=wid(p.t,p.st,sz)})});
   }
   const rule=(c,wd)=>cur.push(`${col(c)} RG ${wd} w ${mx} ${y.toFixed(2)} m ${(W-mx).toFixed(2)} ${y.toFixed(2)} l S`);
-  let first=true;
-  bl.forEach(b=>{
+  // Rule: one company never splits across pages. If it does not fit, the whole block starts on the next page.
+  const blockH=b=>b.k==="job"?15*s:b.k==="title"?11.8*s:b.k==="desc"?wrap(b.t,"i",8.8*s,cw).length*11.2*s:b.k==="b"?wrap(b.t,"n",9*s,cw-11).length*11.5*s:0;
+  const companyH=i=>{let h=blockH(bl[i]);for(let j=i+1;j<bl.length&&["title","desc","b"].includes(bl[j].k);j++)h+=blockH(bl[j]);return h};
+  const keep=h=>{if(h<=H-top-bot&&y-h<bot)np()};
+  bl.forEach((b,i)=>{
+    if(b.k==="job")keep(companyH(i));
+    if(b.k==="h"&&bl[i+1]?.k==="job")keep(25.5*s+companyH(i+1));
     if(b.k==="brk"){np()}else if(b.k==="name"){y-=24*s;put(b.t,mx,"b",22*s,"#111111");}
     else if(b.k==="tag"){y-=15*s;put(b.t,mx,"b",10.4*s,ac)}
     else if(b.k==="contact"){y-=12.5*s;put(b.t,mx,b.t.indexOf("linkedin")===0?"b":"n",8.6*s,b.t.indexOf("linkedin")===0?ac:"#555555")}
