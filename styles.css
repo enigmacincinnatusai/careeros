@@ -269,3 +269,4 @@ body{font-size:14px;line-height:1.55;color:#17211d;background:#f3f4f2}
 @media(max-width:700px){.requirement-match-head{grid-template-columns:24px minmax(0,1fr)}.requirement-match-head .tag{grid-column:2}.requirement-best,.requirement-gap-copy,.requirement-match-card details{margin-left:0}}
 
 @media print{.studio-main-card,.studio-paper{border:0!important;box-shadow:none!important;background:#fff!important}}
+.analysis-req{margin:6px 0}.analysis-req summary{cursor:pointer}.analysis-req ul{margin:6px 0 0 18px}.job-detail-layout .card h3{margin-top:14px}
