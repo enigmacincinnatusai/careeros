@@ -36,7 +36,7 @@ async function go(page){
   if(page==="overview")await overview();
   if(page==="jobs")await jobs();
   if(page==="experience")await experience();
-  if(page==="cv")await cvWorkshop();
+  if(page==="cv")await studioHome();
   if(page==="directions")await careerDirections();
   if(page==="research")await research();
   if(page==="independent")await independent();

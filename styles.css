@@ -270,3 +270,25 @@ body{font-size:14px;line-height:1.55;color:#17211d;background:#f3f4f2}
 
 @media print{.studio-main-card,.studio-paper{border:0!important;box-shadow:none!important;background:#fff!important}}
 .analysis-req{margin:6px 0}.analysis-req summary{cursor:pointer}.analysis-req ul{margin:6px 0 0 18px}.job-detail-layout .card h3{margin-top:14px}
+body.jp-open{overflow:hidden}
+.jp{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+.jp-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.jp-title{display:flex;flex-direction:column;margin-right:auto;min-width:200px}.jp-title strong{font-size:16px}.jp-title span{color:var(--muted);font-size:12px}
+.jp-tabs{display:flex;gap:4px}
+.jp-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:16px;padding:16px 20px}
+.jp-col{overflow:auto;margin:0;min-width:0}.jp-col h2{margin:0 0 12px}.jp-col h3{margin:18px 0 8px}
+.jp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.jp-text{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere}
+.jp-col .field{margin-bottom:12px}.jp-col input:not([type=checkbox]),.jp-col textarea{width:100%}
+.jp-hint{color:var(--muted);font-size:12px;margin:0 0 8px}
+.jp-role{border-top:1px solid var(--line);padding:10px 0}.jp-role summary{cursor:pointer;font-weight:600;margin-bottom:6px}
+.jp-bullet{display:flex;gap:10px;align-items:flex-start;margin:8px 0}.jp-bullet textarea{flex:1;font-size:13px}.jp-bullet span{font-size:13px;color:var(--muted)}
+.jp-preview{display:flex;flex-direction:column;gap:10px}.jp-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.jp-sheet{background:#fff;color:#111;width:100%;max-width:794px;margin:0 auto;padding:32px 38px;box-shadow:0 2px 10px #0003;font:12.4px/1.4 Arial,Helvetica,sans-serif}
+.jp-sheet h1{font-size:25px;margin:0;font-family:inherit;color:#111}.jp-sheet .tg,.jp-sheet .j,.jp-sheet .tt,.jp-sheet h4,.jp-sheet .cols b{color:#1F3864;font-weight:700}
+.jp-sheet h4{font-size:14px;border-bottom:1.5px solid #1F3864;margin:12px 0 5px;padding-bottom:2px}
+.jp-sheet .j{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-top:8px}.jp-sheet .tt i{color:#595959;font-weight:400;font-style:normal}
+.jp-sheet .ds{font-style:italic}.jp-sheet .ct{color:#555}.jp-sheet p{margin:3px 0}
+.jp-sheet .bu{position:relative;padding-left:13px;margin:1px 0}.jp-sheet .bu:before{content:"\2022";position:absolute;left:3px}
+.jp-sheet .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 14px}.jp-sheet .cols b{display:block}
+@media(max-width:860px){.jp-body{display:block;overflow:auto}.jp-col{overflow:visible;margin-bottom:16px}.jp-sheet{padding:18px 15px;font-size:11.5px}}

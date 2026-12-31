@@ -1,0 +1,194 @@
+/* Full-screen job page: job + analysis on one tab, CV builder with live preview on the other. */
+const jp={id:null,tab:"job",editing:false,cv:null,dirty:false};
+const jpJob=()=>(state.cache.opportunities||[]).find(x=>x.id===jp.id);
+const jpRich=t=>esc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
+
+async function openJobPage(id,tab){
+ await allTables(["opportunities","experiences","evidence","cv_profiles"]);
+ if(!(state.cache.opportunities||[]).some(x=>x.id===id))return;
+ Object.assign(jp,{id,tab:tab||"job",editing:false,dirty:false,cv:null});
+ jp.cv=jpInitialCv(jpJob());
+ jpRender();
+}
+jobDetail=id=>openJobPage(id,"job");
+openStudioForJob=id=>openJobPage(id,"cv");
+
+function jpClose(){
+ if(jp.dirty&&!confirm("Leave without saving your CV changes?"))return;
+ $("modal-root").innerHTML="";document.body.classList.remove("jp-open");go(state.page);
+}
+
+function jpInitialCv(j){
+ const saved=j.fit_assessment?.cv_draft,prepared=deepOf(j)?.cv;
+ const evidence=(state.cache.evidence||[]).filter(usableInCv);
+ const profiles=state.cache.cv_profiles||[];
+ const profile=profiles.find(p=>p.name===deepOf(j)?.best_cv_profile)||studioProfileRanking(profiles,j,evidence)[0]||{};
+ let ids=(saved||prepared)?.evidence_ids;
+ if(!ids){
+  const ranked=matchJob(j).evidence;
+  ids=(state.cache.experiences||[]).filter(x=>x.experience_type!=="education")
+   .sort((a,b)=>String(b.start_date||"").localeCompare(String(a.start_date||""))).slice(0,5)
+   .flatMap(x=>ranked.filter(e=>e.experience_id===x.id).slice(0,2).map(e=>e.id));
+ }
+ return {
+  headline:saved?.headline||prepared?.headline||profile.headline||"",
+  summary:saved?.summary??prepared?.summary??profile.summary??"",
+  ids:ids.filter(id=>evidence.some(e=>e.id===id)),
+  copy:{...(prepared?.bullet_copy||{}),...(saved?.bullet_copy||{})}
+ };
+}
+
+function jpContact(){
+ const own=cvDetails();
+ const fallback=(state.cache.opportunities||[]).map(x=>x.fit_assessment?.deep?.cv?.header).find(Boolean)||{};
+ const pick=k=>own[k]||fallback[k]||"";
+ return Object.fromEntries(["name","email","phone","location","link","languages","education"].map(k=>[k,pick(k)]));
+}
+
+function jpBlocks(){
+ const j=jpJob(),c=jpContact(),prepared=deepOf(j)?.cv||{},out=[];
+ const add=(k,t,extra)=>out.push({k,t,...extra});
+ add("name",c.name||"Your name");
+ if(jp.cv.headline)add("tag",jp.cv.headline);
+ add("contact",[c.location,c.email||state.user?.email,c.phone].filter(Boolean).join(" | "));
+ if(c.link)add("contact",c.link);
+ if(jp.cv.summary){add("h","Profile");add("p",jp.cv.summary)}
+ if(prepared.core_skills?.length){add("h","Core Skills");add("cols","",{groups:prepared.core_skills})}
+ if(prepared.tools)add("kv",prepared.tools,{l:"Tools:"});
+ const evidence=state.cache.evidence||[],experiences=state.cache.experiences||[];
+ const picked=jp.cv.ids.map(id=>evidence.find(e=>e.id===id)).filter(Boolean);
+ const byDate=(a,b)=>String(b.start_date||"").localeCompare(String(a.start_date||""));
+ const roles=experiences.filter(x=>x.experience_type!=="education"&&picked.some(e=>e.experience_id===x.id)).sort(byDate);
+ if(roles.length)add("h","Professional Experience");
+ roles.forEach(x=>{
+  add("job","",{org:x.organization||x.title,dates:cvDates(x)});
+  if(x.organization&&x.title)add("title",x.title,{loc:x.location||""});
+  if(x.summary)add("desc",x.summary);
+  picked.filter(e=>e.experience_id===x.id).forEach(e=>add("b",jp.cv.copy[e.id]??e.title,{id:e.id}));
+ });
+ const school=experiences.filter(x=>x.experience_type==="education").sort(byDate);
+ const typed=String(c.education||"").split("\n").filter(Boolean);
+ if(typed.length||school.length){add("h","Education");
+  if(typed.length)typed.forEach(t=>add("b",t));
+  else school.forEach(x=>{add("job","",{org:x.organization||x.title,dates:cvDates(x)});if(x.organization)add("title",x.title,{loc:""})});
+ }
+ if(c.languages){add("h","Languages");add("p",String(c.languages).split("\n").filter(Boolean).join(" | "))}
+ return out;
+}
+
+function jpSheet(blocks){
+ return blocks.map(b=>{
+  if(b.k==="name")return "<h1>"+esc(b.t)+"</h1>";
+  if(b.k==="tag")return '<div class="tg">'+esc(b.t)+"</div>";
+  if(b.k==="contact")return '<div class="ct">'+esc(b.t)+"</div>";
+  if(b.k==="h")return "<h4>"+esc(b.t)+"</h4>";
+  if(b.k==="cols")return '<div class="cols">'+b.groups.map(g=>"<div><b>"+esc(g.l)+"</b>"+g.kw.map(k=>'<div class="bu">'+esc(k)+"</div>").join("")+"</div>").join("")+"</div>";
+  if(b.k==="kv")return "<p><b>"+esc(b.l)+"</b> "+esc(b.t)+"</p>";
+  if(b.k==="job")return '<div class="j"><span>'+esc(b.org)+"</span><span>"+esc(b.dates)+"</span></div>";
+  if(b.k==="title")return '<div class="tt">'+esc(b.t)+(b.loc?" <i>| "+esc(b.loc)+"</i>":"")+"</div>";
+  if(b.k==="desc")return '<div class="ds">'+esc(b.t)+"</div>";
+  if(b.k==="b")return '<div class="bu">'+jpRich(b.t)+"</div>";
+  return "<p>"+esc(b.t)+"</p>";
+ }).join("");
+}
+function jpPdf(){
+ const blocks=jpBlocks(),who=jpContact().name||"CV";let r;
+ for(const scale of [1,.97,.94,.91,.88]){r=buildCvPdf(blocks,who,scale);if(r.pages<=2)break}
+ return r;
+}
+function jpRefreshPreview(){
+ $("jp-sheet").innerHTML=jpSheet(jpBlocks());
+ const pages=jpPdf().pages;$("jp-pages").textContent="PDF: "+pages+(pages===1?" page":" pages");
+}
+
+function jpJobTab(j){
+ const text=j.job_description||j.description||"";
+ const input=(k,label,area)=>'<div class="field"><label for="jp-'+k+'">'+label+"</label>"+(area?'<textarea id="jp-'+k+'" rows="'+area+'">'+esc(j[k]||"")+"</textarea>":'<input id="jp-'+k+'" value="'+esc(j[k]||"")+'">')+"</div>";
+ const left=jp.editing
+  ?'<h2>Edit this job</h2>'+input("title","Job title")+input("company","Company")+input("location","Location")+input("url","Job link")+input("job_description","Job ad",22)+input("notes","Your notes",4)+'<div class="button-row"><button class="button primary" id="jp-save-job">Save job</button><button class="button" id="jp-cancel">Cancel</button></div>'
+  :'<div class="jp-head"><h2>Job ad</h2><button class="button small" id="jp-edit">Edit</button></div>'+(text.length<650?'<div class="job-source-warning"><strong>Only a short note is saved.</strong><p>Press Edit and paste the full advert.</p></div>':"")+'<div class="jp-text">'+esc(text)+"</div>"+(j.notes?"<h3>Your notes</h3><p>"+esc(j.notes)+"</p>":"");
+ const right=deepOf(j)?analysisPanel(j):'<h2>Not analysed yet</h2><p>Ask Claude to analyse this job. The result will show here: what they want, must / should / plus, and your proof.</p>';
+ return '<section class="jp-col card">'+left+'</section><section class="jp-col card">'+right+"</section>";
+}
+
+function jpCvTab(){
+ const c=jpContact(),evidence=(state.cache.evidence||[]).filter(usableInCv);
+ const roles=(state.cache.experiences||[]).filter(x=>x.experience_type!=="education").sort((a,b)=>String(b.start_date||"").localeCompare(String(a.start_date||"")));
+ const groups=roles.map(x=>{
+  const items=evidence.filter(e=>e.experience_id===x.id);if(!items.length)return "";
+  const n=items.filter(e=>jp.cv.ids.includes(e.id)).length;
+  return '<details class="jp-role" '+(n?"open":"")+"><summary>"+esc(x.organization||x.title)+' <span class="tag">'+n+" used</span></summary>"+items.map(e=>{
+   const on=jp.cv.ids.includes(e.id);
+   return '<div class="jp-bullet"><input type="checkbox" data-jp-ev="'+e.id+'" '+(on?"checked":"")+' aria-label="Use this bullet">'+(on?'<textarea data-jp-copy="'+e.id+'" rows="3">'+esc(jp.cv.copy[e.id]??e.title)+"</textarea>":"<span>"+jpRich(e.title)+"</span>")+"</div>";
+  }).join("")+"</details>";
+ }).join("");
+ const detail=(k,label,area)=>'<div class="field"><label>'+label+"</label>"+(area?'<textarea data-jp-me="'+k+'" rows="3">'+esc(c[k])+"</textarea>":'<input data-jp-me="'+k+'" value="'+esc(c[k])+'">')+"</div>";
+ return '<section class="jp-col card"><h2>Your CV for this job</h2><div class="field"><label>Headline</label><input id="jp-headline" value="'+esc(jp.cv.headline)+'"></div><div class="field"><label>Summary</label><textarea id="jp-summary" rows="5">'+esc(jp.cv.summary)+"</textarea></div><h3>Bullets</h3><p class=\"jp-hint\">Tick to add, edit the text directly. Text between ** ** prints in bold.</p>"+groups+
+  '<details class="jp-role"><summary>Name and contact</summary>'+detail("name","Name")+detail("email","Email")+detail("phone","Phone")+detail("location","Location")+detail("link","Links")+detail("languages","Languages",true)+detail("education","Education (leave empty to use your career library)",true)+'<button class="button" id="jp-save-me">Save contact details</button></details></section>'+
+  '<section class="jp-col jp-preview"><div class="jp-bar"><button class="button primary" id="jp-download">Download PDF</button><button class="button" id="jp-save-cv">Save CV</button><span id="jp-pages"></span></div><div class="jp-sheet" id="jp-sheet"></div></section>';
+}
+
+function jpRender(){
+ const j=jpJob(),a=deepOf(j),keep=[...document.querySelectorAll(".jp-col")].map(x=>x.scrollTop);
+ document.body.classList.add("jp-open");
+ $("modal-root").innerHTML='<div class="jp"><header class="jp-top"><button class="button" id="jp-back">← Back</button><div class="jp-title"><strong>'+esc(j.title)+"</strong><span>"+esc([j.company,j.location].filter(Boolean).join(" · "))+"</span></div>"+(a?.verdict?verdictTag(a.verdict):"")+
+  '<nav class="jp-tabs"><button class="tab '+(jp.tab==="job"?"active":"")+'" data-jp-tab="job">1. Job & analysis</button><button class="tab '+(jp.tab==="cv"?"active":"")+'" data-jp-tab="cv">2. CV</button></nav>'+
+  '<select id="jp-status" aria-label="Status">'+jobStatuses.map(s=>'<option value="'+s+'" '+(normalizeOpportunityStatus(j.status)===s?"selected":"")+">"+opportunityStatusLabel(s)+"</option>").join("")+"</select>"+
+  (/^https?:\/\//i.test(j.url||"")?'<a class="button" href="'+esc(j.url)+'" target="_blank" rel="noopener">Open ad ↗</a>':"")+
+  '</header><main class="jp-body">'+(jp.tab==="job"?jpJobTab(j):jpCvTab())+"</main></div>";
+ document.querySelectorAll(".jp-col").forEach((x,i)=>x.scrollTop=keep[i]||0);
+ jpBind();
+ if(jp.tab==="cv")jpRefreshPreview();
+}
+
+async function jpUpdateJob(patch){
+ const {error}=await db.from("opportunities").update(patch).eq("id",jp.id);
+ if(error){toast(error.message);return false}
+ Object.assign(jpJob(),patch);return true;
+}
+async function jpSaveCv(){
+ const draft={headline:jp.cv.headline,summary:jp.cv.summary,evidence_ids:jp.cv.ids,bullet_copy:jp.cv.copy};
+ const ok=await jpUpdateJob({fit_assessment:{...(jpJob().fit_assessment||{}),cv_draft:draft}});
+ if(ok){jp.dirty=false;toast("CV saved for this job")}
+ return ok;
+}
+
+function jpBind(){
+ const on=(id,fn,ev)=>{const x=$(id);if(x)x[ev||"onclick"]=fn};
+ on("jp-back",jpClose);
+ document.querySelectorAll("[data-jp-tab]").forEach(b=>b.onclick=()=>{jp.tab=b.dataset.jpTab;jpRender()});
+ on("jp-status",async()=>{const status=$("jp-status").value;if(!await jpUpdateJob({status}))return;const linked=await db.from("applications").update({status}).eq("opportunity_id",jp.id);if(linked.error)toast(linked.error.message);else toast("Status saved")},"onchange");
+ on("jp-edit",()=>{jp.editing=true;jpRender()});
+ on("jp-cancel",()=>{jp.editing=false;jpRender()});
+ on("jp-save-job",async()=>{
+  const patch=Object.fromEntries(["title","company","location","url","job_description","notes"].map(k=>[k,$("jp-"+k).value.trim()||null]));
+  if(!patch.title){toast("The job title is empty");return}
+  patch.description=patch.job_description;
+  if(await jpUpdateJob(patch)){jp.editing=false;toast("Job saved");jpRender()}
+ });
+ on("jp-headline",e=>{jp.cv.headline=e.target.value;jp.dirty=true;jpRefreshPreview()},"oninput");
+ on("jp-summary",e=>{jp.cv.summary=e.target.value;jp.dirty=true;jpRefreshPreview()},"oninput");
+ document.querySelectorAll("[data-jp-ev]").forEach(x=>x.onchange=()=>{jp.cv.ids=x.checked?[...jp.cv.ids,x.dataset.jpEv]:jp.cv.ids.filter(i=>i!==x.dataset.jpEv);jp.dirty=true;jpRender()});
+ document.querySelectorAll("[data-jp-copy]").forEach(x=>x.oninput=()=>{jp.cv.copy[x.dataset.jpCopy]=x.value;jp.dirty=true;jpRefreshPreview()});
+ on("jp-save-cv",jpSaveCv);
+ on("jp-save-me",async()=>{
+  const cv={...cvDetails()};document.querySelectorAll("[data-jp-me]").forEach(x=>cv[x.dataset.jpMe]=x.value.trim());
+  const {data,error}=await db.auth.updateUser({data:{cv}});if(error){toast(error.message);return}
+  state.user=data.user;toast("Contact details saved");jpRefreshPreview();
+ });
+ on("jp-download",async()=>{
+  const url=URL.createObjectURL(new Blob([jpPdf().bytes],{type:"application/pdf"}));
+  const link=document.createElement("a");link.href=url;
+  link.download=[jpContact().name,"CV",jpJob().company].filter(Boolean).join(" ").replace(/[^\p{L}\p{N} ._-]/gu,"")+".pdf";
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  await jpSaveCv();
+ });
+}
+
+/* "Application studio" in the menu: pick a job, then build on its full-screen page. */
+async function studioHome(){
+ const d=await allTables(["opportunities"]);
+ const list=d.opportunities.filter(x=>normalizeOpportunityStatus(x.status)==="to_apply").sort((a,b)=>(deepOf(b)?1:0)-(deepOf(a)?1:0));
+ $("page-content").innerHTML=heading("cv")+'<div class="card"><h2>Pick a job to build its CV</h2><div class="list">'+(list.map(j=>'<div class="list-row"><div><h3>'+esc(j.title)+"</h3><p>"+esc(j.company||"")+"</p></div>"+(deepOf(j)?.verdict?verdictTag(deepOf(j).verdict):"")+'<button class="button small" data-build="'+j.id+'">Build CV</button></div>').join("")||empty("No jobs to apply to","Mark a job as To apply first."))+"</div></div>";
+ document.querySelectorAll("[data-build]").forEach(b=>b.onclick=()=>openJobPage(b.dataset.build,"cv"));
+}
