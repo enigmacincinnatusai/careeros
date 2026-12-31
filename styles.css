@@ -267,3 +267,5 @@ body{font-size:14px;line-height:1.55;color:#17211d;background:#f3f4f2}
 .requirement-candidate .tag{margin-bottom:7px;display:inline-flex}
 .profile-choice .profile-reason{display:block;white-space:normal;line-height:1.4;margin-top:8px;color:var(--muted,#737b87)}
 @media(max-width:700px){.requirement-match-head{grid-template-columns:24px minmax(0,1fr)}.requirement-match-head .tag{grid-column:2}.requirement-best,.requirement-gap-copy,.requirement-match-card details{margin-left:0}}
+
+@media print{.studio-main-card,.studio-paper{border:0!important;box-shadow:none!important;background:#fff!important}}
