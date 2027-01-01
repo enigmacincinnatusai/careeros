@@ -4,7 +4,7 @@ const jpJob=()=>(state.cache.opportunities||[]).find(x=>x.id===jp.id);
 const jpRich=t=>esc(t).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
 
 async function openJobPage(id,tab){
- await allTables(["opportunities","experiences","evidence","cv_profiles","skills","projects"]);
+ await allTables(["opportunities","experiences","evidence","cv_profiles","skills","projects","companies"]);
  if(!(state.cache.opportunities||[]).some(x=>x.id===id))return;
  Object.assign(jp,{id,tab:tab||"job",editing:false,dirty:false,cv:null});
  jp.cv=jpInitialCv(jpJob());
@@ -169,7 +169,9 @@ function jpJobTab(j){
   ?'<h2>Edit this job</h2>'+input("title","Job title")+input("company","Company")+input("location","Location")+input("url","Job link")+input("job_description","Job ad",22)+input("notes","Your notes",4)+'<div class="button-row"><button class="button primary" id="jp-save-job">Save job</button><button class="button" id="jp-cancel">Cancel</button></div>'
   :'<div class="jp-head"><h2>Job ad</h2><button class="button small" id="jp-edit">Edit</button></div>'+(text.length<650?'<div class="job-source-warning"><strong>Only a short note is saved.</strong><p>Press Edit and paste the full advert.</p></div>':"")+'<div class="jp-text">'+esc(text)+"</div>"+(j.notes?"<h3>Your notes</h3><p>"+esc(j.notes)+"</p>":"");
  const right=deepOf(j)?analysisPanel(j):'<h2>Not analysed yet</h2><p>Ask Claude to analyse this job. The result will show here: what they want, must / should / plus, and your proof.</p>';
- return '<section class="jp-col card">'+left+'</section><section class="jp-col card">'+right+"</section>";
+ const co=(state.cache.companies||[]).find(c=>c.id===j.company_id);
+ const about=co?'<h2>About '+esc(co.name)+'</h2>'+companyAbout(co)+'<hr>':"";
+ return '<section class="jp-col card">'+left+'</section><section class="jp-col card">'+about+right+"</section>";
 }
 
 const jpWhy=id=>(deepOf(jpJob())?.requirements||[]).filter(r=>(r.evidence_ids||[]).includes(id)).map(r=>r.requirement).join("; ");
