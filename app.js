@@ -83,7 +83,7 @@ async function supervisor(){
  const people=d.people.filter(x=>x.metadata?.discovery_source==="career_os_daily_radar").sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
  $("radar-count").textContent=jobs.length||"";
  const tab=state.supervisorTab||"jobs";
- const safeUrl=u=>/^https?:\\/\\//i.test(String(u||""))?esc(u):"";
+ const safeUrl=u=>/^https?:\/\//i.test(String(u||""))?esc(u):"";
  const fmtDate=v=>{if(!v)return "Date not verified";const d=new Date(v);return Number.isNaN(d.getTime())?"Date not verified":d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})};
  const jobCards=jobs.map(j=>{
   const m=j.fit_assessment?.daily_radar||{};
