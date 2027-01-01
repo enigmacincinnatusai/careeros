@@ -4,10 +4,9 @@ const SUPABASE_KEY="sb_publishable_2ls_AmnRR53re1CiXooUgQ_KAsCBtyQ";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const state={user:null,page:"overview",subtab:"experiences",jobStatus:"all",cache:{},selectedJob:null,selectedProfile:null,cvBullets:[],search:"",supervisorTab:"all"};
+const state={user:null,page:"overview",subtab:"experiences",jobStatus:"all",cache:{},selectedJob:null,selectedProfile:null,cvBullets:[],search:"",jobFilter:"all"};
 const pageMeta={
  overview:["HOME","Your career, in context.","A working overview of your opportunities, professional evidence, research and independent work."],
- supervisor:["DAILY LEADS","Your new leads, in one place.","Fresh jobs, companies and people worth your attention. Your older research stays in Discover."],
  jobs:["OPPORTUNITY PIPELINE","Keep the next move moving.","A clear view of roles worth pursuing, applications in progress and the next action for each."],
  experience:["CAREER LIBRARY","The evidence behind your experience.","Your reusable professional knowledge: roles, achievements, projects, skills and stories."],
  cv:["APPLICATION STUDIO","Make your case clearly.","Move from a real job description to requirements, evidence, positioning and a tailored document."],
@@ -35,7 +34,6 @@ async function go(page){
  $("page-content").innerHTML='<div class="loading"><span class="spinner"></span>Loading…</div>';
  try{
   if(page==="overview")await overview();
-  if(page==="supervisor")await supervisor();
   if(page==="jobs")await jobs();
   if(page==="experience")await experience();
   if(page==="cv")await studioHome();
@@ -76,51 +74,32 @@ async function overview(){
 const jobStatuses=["to_review","to_apply","skipped","applied","interviewing","offer","rejected","withdrawn","closed"];
 function normalizeOpportunityStatus(value){const v=String(value||"to_review").toLowerCase().trim().replaceAll(" ","_");return ({skip:"skipped",withdraw:"withdrawn",planning:"to_apply",in_progress:"to_apply",submitted:"applied"})[v]||v}
 function opportunityStatusLabel(value){const v=normalizeOpportunityStatus(value);return ({to_review:"To review",to_apply:"To apply",skipped:"Skipped",applied:"Applied",interviewing:"Interviewing",offer:"Offer",rejected:"Rejected",withdrawn:"Withdrawn",closed:"Closed"})[v]||v.replaceAll("_"," ")}
-async function supervisor(){
- const d=await allTables(["opportunities","companies","people"]);
- const jobs=d.opportunities.filter(x=>x.source_system==="daily_job_radar");
- const companies=d.companies.filter(x=>x.metadata?.discovery_source==="career_os_daily_radar");
- const people=d.people.filter(x=>x.metadata?.discovery_source==="career_os_daily_radar");
- const items=[
-  ...jobs.map(x=>({kind:"job",date:x.discovered_at||x.created_at||"",record:x})),
-  ...companies.map(x=>({kind:"company",date:x.metadata?.discovery_date||x.created_at||"",record:x})),
-  ...people.map(x=>({kind:"person",date:x.metadata?.discovery_date||x.created_at||"",record:x}))
- ].sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
- $("radar-count").textContent=items.length||"";
- const filter=state.supervisorTab||"all";
- const kindByFilter={jobs:"job",companies:"company",people:"person"};
- const visible=filter==="all"?items:items.filter(x=>x.kind===kindByFilter[filter]);
- const safeUrl=u=>/^https?:\/\//i.test(String(u||""))?esc(u):"";
- const fmtDate=v=>{if(!v)return "Recently discovered";const d=new Date(v);return Number.isNaN(d.getTime())?"Recently discovered":d.toLocaleDateString(undefined,{day:"numeric",month:"short"})};
- const card=x=>{
-  const r=x.record,m=x.kind==="job"?(r.fit_assessment?.daily_radar||{}):(r.metadata||{});
-  const title=x.kind==="job"?r.title:x.kind==="company"?r.name:r.full_name;
-  const subtitle=x.kind==="job"?(r.company||"Company not specified")+" · "+(r.location||"Location not specified"):x.kind==="company"?(r.industry||"Company"):(r.role||"Person");
-  const why=x.kind==="job"?(m.fit_rationale||r.description||""):x.kind==="company"?(m.why_worth_following||r.description||""):(m.reason_to_know||r.bio||"");
-  const path=x.kind==="job"?m.path_2_5_years:m.future_pathways;
-  const pathText=Array.isArray(path)?path.join(" · "):path;
-  const url=x.kind==="job"?r.url:x.kind==="company"?(r.website||r.source_url):(r.linkedin_url||r.source_url);
-  const badge=x.kind==="job"?"JOB":x.kind==="company"?"COMPANY":(r.person_type||"PERSON").toUpperCase();
-  const action=x.kind==="job"?'<button class="button small" data-open-job="'+r.id+'">Open job</button>':'<button class="button small" data-open-discovery="'+esc(title)+'">Open in Discover</button>';
-  return '<article class="radar-card"><div class="radar-card-top"><span class="eyebrow">'+esc(badge)+'</span><span class="radar-date">Added '+esc(fmtDate(x.date))+'</span></div><h3>'+esc(title||"Untitled lead")+'</h3><div class="radar-company">'+esc(subtitle)+'</div>'+(why?'<p>'+esc(why)+'</p>':"")+(pathText?'<div class="radar-path"><small>WHY IT MAY MATTER NEXT</small><strong>'+esc(pathText)+'</strong></div>':"")+'<div class="radar-card-bottom"><span>'+esc(x.kind==="job"?(m.eligible_locations||[]).join(" · ")||"Check location eligibility":x.kind==="company"?(r.company_stage||"Company to follow"):(r.relationship_status||"Not contacted"))+'</span><div class="button-row">'+(safeUrl(url)?'<a class="button small" href="'+safeUrl(url)+'" target="_blank" rel="noopener">Open source ↗</a>':"")+action+'</div></div></article>';
- };
- const counts={all:items.length,jobs:jobs.length,companies:companies.length,people:people.length};
- const content=visible.length?'<div class="radar-grid">'+visible.map(card).join("")+'</div>':'<div class="radar-empty"><strong>'+(items.length?"Nothing in this filter yet":"Your daily inbox is empty for now.")+'</strong><p>'+(items.length?"Choose another lead type to see the other discoveries.":"New verified jobs, interesting companies and people worth knowing will land here after each successful daily research run. Older records stay in Discover and your Opportunity Pipeline, so this page stays focused on what is new.")+'</p></div>';
- $("page-content").innerHTML=heading("supervisor",'<button class="button" data-action="radar-refresh">Refresh</button>')+
- '<section class="radar-intro"><div><div class="eyebrow">DAILY DISCOVERY</div><h2>Your new leads, in one place.</h2><p>A fresh shortlist of jobs, companies and people worth your attention. Your older research stays in Discover; this inbox is only for new daily discoveries.</p></div><div class="radar-intro-note"><strong>Daily radar</strong><span>Verified leads are saved to your private Career OS workspace, not mixed into your older backlog.</span></div></section>'+
- '<div class="radar-stats"><div><small>All new leads</small><strong>'+counts.all+'</strong></div><div><small>Jobs</small><strong>'+counts.jobs+'</strong></div><div><small>Companies</small><strong>'+counts.companies+'</strong></div><div><small>People</small><strong>'+counts.people+'</strong></div></div>'+
- '<div class="radar-tabs">'+[['all','All leads',counts.all],['jobs','Jobs',counts.jobs],['companies','Companies',counts.companies],['people','People',counts.people]].map(x=>'<button class="radar-tab '+(filter===x[0]?"active":"")+'" data-radar-tab="'+x[0]+'">'+x[1]+' <span>'+x[2]+'</span></button>').join("")+'</div>'+content+
- '<p class="radar-footnote">Daily inbox = new radar discoveries. Discover = your full company and people research archive. Opportunity Pipeline = all saved job opportunities.</p>';
- document.querySelectorAll("[data-radar-tab]").forEach(b=>b.onclick=()=>{state.supervisorTab=b.dataset.radarTab;supervisor()});
- bindAction("radar-refresh",()=>supervisor());
- document.querySelectorAll("[data-open-job]").forEach(b=>b.onclick=()=>jobDetail(b.dataset.openJob));
- document.querySelectorAll("[data-open-discovery]").forEach(b=>b.onclick=()=>{state.researchSearch=b.dataset.openDiscovery;state.researchFilter="all";go("research")});
-}
-async function jobs(){const d=await allTables(["opportunities","applications","evidence"]);$("job-count").textContent=d.opportunities.length||"";const q=state.search.toLowerCase();const list=d.opportunities.filter(j=>(state.jobStatus==="all"||normalizeOpportunityStatus(j.status)===state.jobStatus)&&[j.title,j.company,j.location,j.status,j.notes].join(" ").toLowerCase().includes(q)).sort((a,b)=>(deepOf(b)?1:0)-(deepOf(a)?1:0));$("page-content").innerHTML=heading("jobs",addButton("+ Add opportunity","new-job"))+
- '<div class="card"><div class="section-toolbar" style="margin-top:0"><h2>Your pipeline <span class="tag">'+d.opportunities.length+'</span></h2><input class="search-input" id="job-search" placeholder="Search roles, companies…" value="'+esc(state.search)+'"></div><div class="tabs">'+["all",...jobStatuses].map(s=>'<button class="tab '+(state.jobStatus===s?"active":"")+'" data-status="'+s+'">'+(s==="all"?"All":opportunityStatusLabel(s))+'</button>').join("")+'</div><div class="table-wrap"><table class="data-table"><thead><tr><th>ROLE / COMPANY</th><th>LOCATION</th><th>JOB DESCRIPTION</th><th>FIT</th><th>STATUS</th><th></th></tr></thead><tbody>'+(list.length?list.map(j=>'<tr><td><strong>'+esc(j.title)+'</strong><p>'+esc(j.company||"")+'</p></td><td>'+esc(j.location||"—")+'</td><td><span class="tag '+(String(j.job_description||j.description||"").length>=650?"good":"warn")+'">'+(String(j.job_description||j.description||"").length>=650?"JD saved":"JD incomplete")+'</span></td><td>'+(deepOf(j)?.verdict?verdictTag(deepOf(j).verdict):j.fit_score!=null?Math.round(j.fit_score)+"/100":'<span class="tag">Not scored</span>')+'</td><td><span class="tag">'+esc(opportunityStatusLabel(j.status))+'</span></td><td><button class="button small" data-open-job="'+j.id+'">Open</button></td></tr>').join(""):'<tr><td colspan="6">'+empty("No matching opportunities","Add a role or paste a job description to begin.")+'</td></tr>')+'</tbody></table></div></div>';
+const jobStatuses=["top_match","to_review","to_apply","skipped","applied","interviewing","offer","rejected","withdrawn","closed"];
+function normalizeOpportunityStatus(value){const v=String(value||"to_review").toLowerCase().trim().replaceAll(" ","_");return ({skip:"skipped",withdraw:"withdrawn",planning:"to_apply",in_progress:"to_apply",submitted:"applied"})[v]||v}
+function opportunityStatusLabel(value){const v=normalizeOpportunityStatus(value);return ({top_match:"Top match",to_review:"To review",to_apply:"To apply",skipped:"Skipped",applied:"Applied",interviewing:"Interviewing",offer:"Offer",rejected:"Rejected",withdrawn:"Withdrawn",closed:"Closed"})[v]||v.replaceAll("_"," ")}
+function isGptDiscovered(j){return ["daily_job_radar","chatgpt_job_search","gpt_discovered"].includes(String(j.source_system||""))}
+function isTopMatch(j){return normalizeOpportunityStatus(j.status)==="top_match"||(isGptDiscovered(j)&&Number(j.fit_score)>=85)}
+async function jobs(){
+ const d=await allTables(["opportunities","applications","evidence"]);
+ $("job-count").textContent=d.opportunities.length||"";
+ const q=state.search.toLowerCase(), origin=state.jobFilter||"all";
+ let list=d.opportunities.filter(j=>(state.jobStatus==="all"||normalizeOpportunityStatus(j.status)===state.jobStatus)&&[j.title,j.company,j.location,j.status,j.notes].join(" ").toLowerCase().includes(q));
+ if(origin==="gpt")list=list.filter(isGptDiscovered);
+ if(origin==="top")list=list.filter(isTopMatch);
+ if(origin==="to_apply")list=list.filter(j=>normalizeOpportunityStatus(j.status)==="to_apply");
+ list.sort((a,b)=>(isTopMatch(b)?1:0)-(isTopMatch(a)?1:0)||(Number(b.fit_score)||0)-(Number(a.fit_score)||0)||(new Date(b.discovered_at||b.created_at)-new Date(a.discovered_at||a.created_at)));
+ const counts={all:d.opportunities.length,gpt:d.opportunities.filter(isGptDiscovered).length,top:d.opportunities.filter(isTopMatch).length,to_apply:d.opportunities.filter(j=>normalizeOpportunityStatus(j.status)==="to_apply").length};
+ const filterTabs=[["all","All opportunities",counts.all],["gpt","GPT-discovered",counts.gpt],["top","Top matches",counts.top],["to_apply","To apply",counts.to_apply]];
+ $("page-content").innerHTML=heading("jobs",addButton("+ Add opportunity","new-job"))+
+ '<div class="card"><div class="section-toolbar" style="margin-top:0"><div><h2>Opportunities <span class="tag">'+d.opportunities.length+'</span></h2><p class="form-message">New GPT discoveries are added here. Companies and people stay in Discover.</p></div><input class="search-input" id="job-search" placeholder="Search roles, companies…" value="'+esc(state.search)+'"></div>'+
+ '<div class="tabs">'+filterTabs.map(s=>'<button class="tab '+(origin===s[0]?"active":"")+'" data-job-filter="'+s[0]+'">'+s[1]+' <span class="tag">'+s[2]+'</span></button>').join("")+'</div>'+
+ '<div class="tabs">'+["all",...jobStatuses].map(s=>'<button class="tab '+(state.jobStatus===s?"active":"")+'" data-status="'+s+'">'+(s==="all"?"All stages":opportunityStatusLabel(s))+'</button>').join("")+'</div>'+
+ '<div class="table-wrap"><table class="data-table"><thead><tr><th>ROLE / COMPANY</th><th>LOCATION</th><th>SOURCE</th><th>FIT</th><th>STAGE</th><th></th></tr></thead><tbody>'+(list.length?list.map(j=>{const tier=isTopMatch(j)?"Top match":Number(j.fit_score)>=70?"Good fit":j.fit_score!=null?"Lower fit":"Not scored";return '<tr><td><strong>'+esc(j.title)+'</strong><p>'+esc(j.company||"")+'</p></td><td>'+esc(j.location||"—")+'</td><td><span class="tag">'+(isGptDiscovered(j)?"GPT-discovered":esc(j.source_system||j.source||"Saved"))+'</span></td><td>'+(j.fit_score!=null?'<strong>'+Math.round(j.fit_score)+'/100</strong><p>'+tier+'</p>':'<span class="tag">Not scored</span>')+'</td><td><span class="tag">'+esc(opportunityStatusLabel(j.status))+'</span></td><td><button class="button small" data-open-job="'+j.id+'">Open</button></td></tr>'}).join(""):'<tr><td colspan="6">'+empty("No matching opportunities","Change the filter or add a new job description to begin.")+'</td></tr>')+'</tbody></table></div></div>';
  $("job-search").oninput=e=>{state.search=e.target.value;const pos=e.target.selectionStart;jobs().then(()=>{const x=$("job-search");x.focus();x.setSelectionRange(pos,pos)})};
- document.querySelectorAll("[data-open-job]").forEach(b=>b.onclick=()=>jobDetail(b.dataset.openJob));bindAction("new-job",()=>jobModal());
+ document.querySelectorAll("[data-open-job]").forEach(b=>b.onclick=()=>jobDetail(b.dataset.openJob));
+ bindAction("new-job",()=>jobModal());
  document.querySelectorAll("[data-status]").forEach(b=>b.onclick=()=>{state.jobStatus=b.dataset.status;jobs()});
+ document.querySelectorAll("[data-job-filter]").forEach(b=>b.onclick=()=>{state.jobFilter=b.dataset.jobFilter;jobs()});
 }
 function jobModal(job){const isEdit=!!job;openModal(isEdit?"Edit opportunity":"Save an opportunity",'<div class="form-grid">'+field("title","Job title",job?.title||"",true)+field("company","Company",job?.company||"")+field("location","Location",job?.location||"")+field("url","Job link",job?.url||"")+field("work_arrangement","Work arrangement",job?.work_arrangement||"")+field("status","Status",job?.status||"to_review","select",jobStatuses.map(s=>[s,opportunityStatusLabel(s)]))+field("job_description","Job description",job?.job_description||job?.description||"","textarea",null,true)+field("notes","Your notes",job?.notes||"","textarea",null,true)+'</div>',async()=>{const row=readFields(["title","company","location","url","work_arrangement","status","job_description","notes"]);row.opportunity_type="job";row.description=row.job_description;row.source_system=job?.source_system||"user_input";await saveRecord("opportunities",row,job?.id);});
 }
