@@ -7,7 +7,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const state={user:null,page:"overview",subtab:"experiences",jobStatus:"all",cache:{},selectedJob:null,selectedProfile:null,cvBullets:[],search:"",supervisorTab:"jobs"};
 const pageMeta={
  overview:["HOME","Your career, in context.","A working overview of your opportunities, professional evidence, research and independent work."],
- supervisor:["SUPERVISOR / DAILY RADAR","See what is opening up.","A live feed of jobs, companies and people discovered by your daily radar, with the longer-term path each opportunity could create."],
+ supervisor:["DAILY LEADS","Your new leads, in one place.","Fresh jobs, companies and people worth your attention. Your older research stays in Discover."],
  jobs:["OPPORTUNITY PIPELINE","Keep the next move moving.","A clear view of roles worth pursuing, applications in progress and the next action for each."],
  experience:["CAREER LIBRARY","The evidence behind your experience.","Your reusable professional knowledge: roles, achievements, projects, skills and stories."],
  cv:["APPLICATION STUDIO","Make your case clearly.","Move from a real job description to requirements, evidence, positioning and a tailored document."],
