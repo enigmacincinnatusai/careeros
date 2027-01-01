@@ -299,3 +299,6 @@ body.jp-open{overflow:hidden}
 .jp-formats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}.jp-format{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;font:inherit;cursor:pointer}.jp-format span{font-size:11px;color:var(--muted)}.jp-format.active{border-color:var(--green);background:var(--green-soft)}
 .jp-sheet .tg,.jp-sheet .j,.jp-sheet .tt,.jp-sheet h4,.jp-sheet .cols b{color:var(--cv-ac,#1F3864)}.jp-sheet h4{border-color:var(--cv-ac,#1F3864)}.jp-over{color:#b3261e;font-weight:600}
 @media(max-width:520px){.jp-formats{grid-template-columns:1fr}}
+
+.jp-body.jp-three{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.1fr)}
+@media (max-width:1000px){.jp-body.jp-three{grid-template-columns:minmax(0,1fr);grid-template-rows:none;overflow:auto}.jp-three .jp-col{overflow:visible}}

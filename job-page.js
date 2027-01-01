@@ -201,6 +201,14 @@ function jpPicker(e){
  return '<label class="jp-under">Wording <select data-jp-wording="'+e.id+'">'+(current?"":'<option value="" selected>Your own edit</option>')+keys.map(k=>'<option value="'+k+'" '+(k===current?"selected":"")+">"+jpWordings[k]+"</option>").join("")+"</select></label>";
 }
 
+// The advert stays visible while the CV is edited.
+function jpAdColumn(j){
+ const levels=(deepOf(j)?.discourse?.levels||[]);
+ const needs=["must","should","plus"].map(l=>{const x=levels.filter(v=>v.level===l);return x.length?"<p><b>"+l[0].toUpperCase()+l.slice(1)+":</b> "+x.map(v=>esc(v.need)).join("; ")+"</p>":""}).join("");
+ const text=j.job_description||j.description||"";
+ return '<section class="jp-col card"><h2>Job ad</h2>'+(needs?'<div class="jp-notes">'+needs+"</div>":"")+(text.length<650?'<div class="job-source-warning"><strong>The full advert is not saved.</strong><p>Go to tab 1, press Edit and paste it.</p></div>':"")+'<div class="jp-text">'+esc(text)+"</div></section>";
+}
+
 function jpCvTab(){
  const c=jpContact(),evidence=(state.cache.evidence||[]).filter(usableInCv);
  const roles=(state.cache.experiences||[]).filter(x=>x.experience_type!=="education").sort((a,b)=>String(b.start_date||"").localeCompare(String(a.start_date||"")));
@@ -223,7 +231,7 @@ function jpCvTab(){
  const extras='<details class="jp-role" data-jp-open="projects"><summary>Projects <span class="tag">'+jp.cv.projects.length+' used</span></summary>'+projects+'</details><details class="jp-role" data-jp-open="skills"><summary>Skills</summary>'+skills+"</details>";
  const detail=(k,label,area)=>'<div class="field"><label>'+label+"</label>"+(area?'<textarea data-jp-me="'+k+'" rows="3">'+esc(c[k])+"</textarea>":'<input data-jp-me="'+k+'" value="'+esc(c[k])+'">')+"</div>";
  const notes=deepOf(jpJob())?.cv?.notes||[];
- return '<section class="jp-col card"><h2>Your CV for this job</h2>'+(notes.length?'<div class="jp-notes"><strong>Why these picks</strong><ul>'+notes.map(n=>"<li>"+esc(n)+"</li>").join("")+"</ul></div>":"")+formats+'<div class="field"><label>Headline</label><input id="jp-headline" value="'+esc(jp.cv.headline)+'"></div><div class="field"><label>Summary</label><textarea id="jp-summary" rows="5">'+esc(jp.cv.summary)+"</textarea></div><h3>Bullets</h3><p class=\"jp-hint\">Tick to add, edit the text directly, use ↑ ↓ to change the order. Type a heading under a bullet to group it. Text between ** ** prints in bold.</p>"+groups+extras+
+ return jpAdColumn(jpJob())+'<section class="jp-col card"><h2>Your CV for this job</h2><button class="button primary" id="jp-analyse">Write this CV for me</button><p id="jp-analyse-note" class="jp-hint"></p>'+(notes.length?'<div class="jp-notes"><strong>Why these picks</strong><ul>'+notes.map(n=>"<li>"+esc(n)+"</li>").join("")+"</ul></div>":"")+formats+'<div class="field"><label>Headline</label><input id="jp-headline" value="'+esc(jp.cv.headline)+'"></div><div class="field"><label>Summary</label><textarea id="jp-summary" rows="5">'+esc(jp.cv.summary)+"</textarea></div><h3>Bullets</h3><p class=\"jp-hint\">Tick to add, edit the text directly, use ↑ ↓ to change the order. Type a heading under a bullet to group it. Text between ** ** prints in bold.</p>"+groups+extras+
   '<details class="jp-role"><summary>Name and contact</summary>'+detail("name","Name")+detail("email","Email")+detail("phone","Phone")+detail("location","Location")+detail("link","Links")+detail("languages","Languages",true)+detail("education","Education (leave empty to use your career library)",true)+'<button class="button" id="jp-save-me">Save contact details</button></details></section>'+
   '<section class="jp-col jp-preview"><div class="jp-bar"><button class="button primary" id="jp-download">Download PDF</button><button class="button" id="jp-save-cv">Save CV</button><span id="jp-pages"></span></div><div class="jp-sheet" id="jp-sheet"></div></section>';
 }
@@ -236,7 +244,7 @@ function jpRender(){
   '<nav class="jp-tabs"><button class="tab '+(jp.tab==="job"?"active":"")+'" data-jp-tab="job">1. Job & analysis</button><button class="tab '+(jp.tab==="cv"?"active":"")+'" data-jp-tab="cv">2. CV</button></nav>'+
   '<select id="jp-status" aria-label="Status">'+jobStatuses.map(s=>'<option value="'+s+'" '+(normalizeOpportunityStatus(j.status)===s?"selected":"")+">"+opportunityStatusLabel(s)+"</option>").join("")+"</select>"+
   (/^https?:\/\//i.test(j.url||"")?'<a class="button" href="'+esc(j.url)+'" target="_blank" rel="noopener">Open ad ↗</a>':"")+
-  '</header><main class="jp-body">'+(jp.tab==="job"?jpJobTab(j):jpCvTab())+"</main></div>";
+  '</header><main class="jp-body'+(jp.tab==="cv"?" jp-three":"")+'">'+(jp.tab==="job"?jpJobTab(j):jpCvTab())+"</main></div>";
  document.querySelectorAll(".jp-col").forEach((x,i)=>x.scrollTop=keep[i]||0);
  opened.forEach(k=>{const x=document.querySelector('[data-jp-open="'+k+'"]');if(x)x.open=true});
  jpBind();
@@ -259,11 +267,16 @@ function jpBind(){
  const on=(id,fn,ev)=>{const x=$(id);if(x)x[ev||"onclick"]=fn};
  on("jp-back",jpClose);
  on("jp-analyse",async()=>{
+  const writing=jp.tab==="cv";
+  if(writing&&(jp.dirty||jpJob().fit_assessment?.cv_draft)&&!confirm("Replace the CV text on this page with a new draft?"))return;
   const button=$("jp-analyse"),note=$("jp-analyse-note"),id=jp.id;button.disabled=true;note.textContent="Reading the ad…";
   const {data,error}=await db.functions.invoke("analyse-job",{body:{job_id:id}});
   if(error||!data?.deep){let message=error?.message||"Something went wrong.";try{message=(await error.context.json()).error||message}catch{}note.textContent=message;button.disabled=false;return}
   const job=(state.cache.opportunities||[]).find(x=>x.id===id);job.fit_assessment={...(job.fit_assessment||{}),deep:data.deep};
-  if(jp.id===id&&document.body.classList.contains("jp-open")){jp.cv=jpInitialCv(job);jpRender()}
+  if(jp.id===id&&document.body.classList.contains("jp-open")){
+   jp.cv=jpInitialCv(writing?{...job,fit_assessment:{...job.fit_assessment,cv_draft:null}}:job);jp.dirty=writing;jpRender();
+   if(writing)toast("New draft ready. Check it, then press Save CV.");
+  }
  });
  document.querySelectorAll("[data-jp-tab]").forEach(b=>b.onclick=()=>{jp.tab=b.dataset.jpTab;jpRender()});
  on("jp-status",async()=>{const status=$("jp-status").value;if(!await jpUpdateJob({status}))return;const linked=await db.from("applications").update({status}).eq("opportunity_id",jp.id);if(linked.error)toast(linked.error.message);else toast("Status saved")},"onchange");
