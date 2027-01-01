@@ -4,7 +4,7 @@ const SUPABASE_KEY="sb_publishable_2ls_AmnRR53re1CiXooUgQ_KAsCBtyQ";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const state={user:null,page:"overview",subtab:"experiences",jobStatus:"all",cache:{},selectedJob:null,selectedProfile:null,cvBullets:[],search:"",supervisorTab:"jobs"};
+const state={user:null,page:"overview",subtab:"experiences",jobStatus:"all",cache:{},selectedJob:null,selectedProfile:null,cvBullets:[],search:"",supervisorTab:"all"};
 const pageMeta={
  overview:["HOME","Your career, in context.","A working overview of your opportunities, professional evidence, research and independent work."],
  supervisor:["DAILY LEADS","Your new leads, in one place.","Fresh jobs, companies and people worth your attention. Your older research stays in Discover."],
