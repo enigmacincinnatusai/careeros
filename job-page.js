@@ -168,7 +168,7 @@ function jpJobTab(j){
  const left=jp.editing
   ?'<h2>Edit this job</h2>'+input("title","Job title")+input("company","Company")+input("location","Location")+input("url","Job link")+input("job_description","Job ad",22)+input("notes","Your notes",4)+'<div class="button-row"><button class="button primary" id="jp-save-job">Save job</button><button class="button" id="jp-cancel">Cancel</button></div>'
   :'<div class="jp-head"><h2>Job ad</h2><button class="button small" id="jp-edit">Edit</button></div>'+(text.length<650?'<div class="job-source-warning"><strong>Only a short note is saved.</strong><p>Press Edit and paste the full advert.</p></div>':"")+'<div class="jp-text">'+esc(text)+"</div>"+(j.notes?"<h3>Your notes</h3><p>"+esc(j.notes)+"</p>":"");
- const right=deepOf(j)?analysisPanel(j):'<h2>Not analysed yet</h2><p>Ask Claude to analyse this job. The result will show here: what they want, must / should / plus, and your proof.</p>';
+ const right=deepOf(j)?analysisPanel(j):'<h2>Not analysed yet</h2><p>Get what they want, must / should / plus, blockers, your proof and a CV draft. It takes about a minute.</p><button class="button primary" id="jp-analyse">Analyse this job</button><p id="jp-analyse-note" class="jp-hint"></p>';
  const co=(state.cache.companies||[]).find(c=>c.id===j.company_id);
  const about=co?'<h2>About '+esc(co.name)+'</h2>'+companyAbout(co)+'<hr>':"";
  return '<section class="jp-col card">'+left+'</section><section class="jp-col card">'+about+right+"</section>";
@@ -258,6 +258,13 @@ async function jpSaveCv(){
 function jpBind(){
  const on=(id,fn,ev)=>{const x=$(id);if(x)x[ev||"onclick"]=fn};
  on("jp-back",jpClose);
+ on("jp-analyse",async()=>{
+  const button=$("jp-analyse"),note=$("jp-analyse-note"),id=jp.id;button.disabled=true;note.textContent="Reading the ad…";
+  const {data,error}=await db.functions.invoke("analyse-job",{body:{job_id:id}});
+  if(error||!data?.deep){let message=error?.message||"Something went wrong.";try{message=(await error.context.json()).error||message}catch{}note.textContent=message;button.disabled=false;return}
+  const job=(state.cache.opportunities||[]).find(x=>x.id===id);job.fit_assessment={...(job.fit_assessment||{}),deep:data.deep};
+  if(jp.id===id&&document.body.classList.contains("jp-open")){jp.cv=jpInitialCv(job);jpRender()}
+ });
  document.querySelectorAll("[data-jp-tab]").forEach(b=>b.onclick=()=>{jp.tab=b.dataset.jpTab;jpRender()});
  on("jp-status",async()=>{const status=$("jp-status").value;if(!await jpUpdateJob({status}))return;const linked=await db.from("applications").update({status}).eq("opportunity_id",jp.id);if(linked.error)toast(linked.error.message);else toast("Status saved")},"onchange");
  on("jp-edit",()=>{jp.editing=true;jpRender()});
