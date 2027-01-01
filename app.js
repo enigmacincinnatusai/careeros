@@ -88,7 +88,8 @@ async function supervisor(){
  ].sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
  $("radar-count").textContent=items.length||"";
  const filter=state.supervisorTab||"all";
- const visible=filter==="all"?items:items.filter(x=>x.kind===filter.slice(0,-1));
+ const kindByFilter={jobs:"job",companies:"company",people:"person"};
+ const visible=filter==="all"?items:items.filter(x=>x.kind===kindByFilter[filter]);
  const safeUrl=u=>/^https?:\/\//i.test(String(u||""))?esc(u):"";
  const fmtDate=v=>{if(!v)return "Recently discovered";const d=new Date(v);return Number.isNaN(d.getTime())?"Recently discovered":d.toLocaleDateString(undefined,{day:"numeric",month:"short"})};
  const card=x=>{
