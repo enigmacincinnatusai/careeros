@@ -4,9 +4,10 @@ const SUPABASE_KEY="sb_publishable_2ls_AmnRR53re1CiXooUgQ_KAsCBtyQ";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const state={user:null,page:"overview",subtab:"experiences",jobStatus:"all",cache:{},selectedJob:null,selectedProfile:null,cvBullets:[],search:""};
+const state={user:null,page:"overview",subtab:"experiences",jobStatus:"all",cache:{},selectedJob:null,selectedProfile:null,cvBullets:[],search:"",supervisorTab:"jobs"};
 const pageMeta={
  overview:["HOME","Your career, in context.","A working overview of your opportunities, professional evidence, research and independent work."],
+ supervisor:["SUPERVISOR / DAILY RADAR","See what is opening up.","A live feed of jobs, companies and people discovered by your daily radar, with the longer-term path each opportunity could create."],
  jobs:["OPPORTUNITY PIPELINE","Keep the next move moving.","A clear view of roles worth pursuing, applications in progress and the next action for each."],
  experience:["CAREER LIBRARY","The evidence behind your experience.","Your reusable professional knowledge: roles, achievements, projects, skills and stories."],
  cv:["APPLICATION STUDIO","Make your case clearly.","Move from a real job description to requirements, evidence, positioning and a tailored document."],
@@ -34,6 +35,7 @@ async function go(page){
  $("page-content").innerHTML='<div class="loading"><span class="spinner"></span>Loading…</div>';
  try{
   if(page==="overview")await overview();
+  if(page==="supervisor")await supervisor();
   if(page==="jobs")await jobs();
   if(page==="experience")await experience();
   if(page==="cv")await studioHome();
@@ -74,6 +76,37 @@ async function overview(){
 const jobStatuses=["to_review","to_apply","skipped","applied","interviewing","offer","rejected","withdrawn","closed"];
 function normalizeOpportunityStatus(value){const v=String(value||"to_review").toLowerCase().trim().replaceAll(" ","_");return ({skip:"skipped",withdraw:"withdrawn",planning:"to_apply",in_progress:"to_apply",submitted:"applied"})[v]||v}
 function opportunityStatusLabel(value){const v=normalizeOpportunityStatus(value);return ({to_review:"To review",to_apply:"To apply",skipped:"Skipped",applied:"Applied",interviewing:"Interviewing",offer:"Offer",rejected:"Rejected",withdrawn:"Withdrawn",closed:"Closed"})[v]||v.replaceAll("_"," ")}
+async function supervisor(){
+ const d=await allTables(["opportunities","companies","people"]);
+ const jobs=d.opportunities.filter(x=>x.source_system==="daily_job_radar").sort((a,b)=>new Date(b.discovered_at||b.created_at||0)-new Date(a.discovered_at||a.created_at||0));
+ const companies=d.companies.filter(x=>x.metadata?.discovery_source==="career_os_daily_radar").sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
+ const people=d.people.filter(x=>x.metadata?.discovery_source==="career_os_daily_radar").sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
+ $("radar-count").textContent=jobs.length||"";
+ const tab=state.supervisorTab||"jobs";
+ const safeUrl=u=>/^https?:\\/\\//i.test(String(u||""))?esc(u):"";
+ const fmtDate=v=>{if(!v)return "Date not verified";const d=new Date(v);return Number.isNaN(d.getTime())?"Date not verified":d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})};
+ const jobCards=jobs.map(j=>{
+  const m=j.fit_assessment?.daily_radar||{};
+  return '<article class="radar-card"><div class="radar-card-top"><span class="eyebrow">'+esc(m.role_family||"JOB OPPORTUNITY")+'</span><span class="tag">'+esc(opportunityStatusLabel(j.status))+'</span></div><h3>'+esc(j.title)+'</h3><div class="radar-company">'+esc(j.company||"Company not specified")+' · '+esc(j.location||"Location not specified")+'</div><div class="radar-meta"><span>Posted '+esc(fmtDate(m.posted_date))+'</span>'+(m.salary_if_disclosed?'<span>'+esc(m.salary_if_disclosed)+'</span>':"")+'</div>'+(m.fit_rationale?'<p>'+esc(m.fit_rationale)+'</p>':(j.notes?'<p>'+esc(j.notes)+'</p>':""))+(m.path_2_5_years?'<div class="radar-path"><small>WHERE THIS COULD LEAD</small><strong>'+esc(m.path_2_5_years)+'</strong></div>':"")+'<div class="radar-card-bottom"><span>'+esc((m.eligible_locations||[]).join(" · ")||"Location eligibility: check details")+'</span><div class="button-row">'+(safeUrl(j.url)?'<a class="button small" href="'+safeUrl(j.url)+'" target="_blank" rel="noopener">Employer site ↗</a>':"")+'<button class="button small" data-open-job="'+j.id+'">Open record</button></div></div></article>';
+ }).join("");
+ const companyCards=companies.map(c=>{
+  const m=c.metadata||{};
+  return '<article class="radar-card"><div class="radar-card-top"><span class="eyebrow">'+esc(c.industry||"COMPANY")+'</span><span class="tag">'+esc(c.company_stage||"Stage not specified")+'</span></div><h3>'+esc(c.name)+'</h3><p>'+esc(c.description||"")+'</p>'+(m.why_worth_following?'<div class="radar-path"><small>WHY FOLLOW</small><strong>'+esc(m.why_worth_following)+'</strong></div>':"")+(m.hiring_signals?'<p class="radar-muted">Hiring signals: '+esc(m.hiring_signals)+'</p>':"")+(m.future_pathways?'<p class="radar-muted">Possible path: '+esc(Array.isArray(m.future_pathways)?m.future_pathways.join(" · "):m.future_pathways)+'</p>':"")+(safeUrl(c.website)?'<a class="button small" href="'+safeUrl(c.website)+'" target="_blank" rel="noopener">Company site ↗</a>':"")+'</article>';
+ }).join("");
+ const peopleCards=people.map(p=>{
+  const m=p.metadata||{};
+  return '<article class="radar-card"><div class="radar-card-top"><span class="eyebrow">'+esc(p.person_type||"PERSON")+'</span><span class="tag">'+esc(p.relationship_status||"Not contacted")+'</span></div><h3>'+esc(p.full_name)+'</h3><div class="radar-company">'+esc(p.role||"")+'</div><p>'+esc(p.bio||"")+'</p>'+(m.reason_to_know?'<div class="radar-path"><small>WHY KNOW THEM</small><strong>'+esc(m.reason_to_know)+'</strong></div>':"")+(safeUrl(p.linkedin_url)?'<a class="button small" href="'+safeUrl(p.linkedin_url)+'" target="_blank" rel="noopener">Professional profile ↗</a>':"")+'</article>';
+ }).join("");
+ const content=tab==="jobs"?(jobs.length?'<div class="radar-grid">'+jobCards+'</div>':'<div class="radar-empty"><strong>No new jobs have synced yet.</strong><p>Your daily radar is configured to save verified vacancies here automatically. The first successful run will populate this feed. You do not need to copy results from ChatGPT Scheduled.</p></div>'):tab==="companies"?(companies.length?'<div class="radar-grid">'+companyCards+'</div>':'<div class="radar-empty"><strong>No company discoveries yet.</strong><p>Interesting startups and scale-ups from the daily research will appear here, including why they are worth following.</p></div>'):(people.length?'<div class="radar-grid">'+peopleCards+'</div>':'<div class="radar-empty"><strong>No people discoveries yet.</strong><p>Founders, operators, creators and investors worth knowing will appear here with a reason to connect.</p></div>');
+ $("page-content").innerHTML=heading("supervisor",'<button class="button" data-action="radar-refresh">Refresh feed</button>')+
+ '<section class="radar-intro"><div><div class="eyebrow">YOUR CAREER SUPERVISOR</div><h2>Not just jobs. Your next ecosystem.</h2><p>The daily radar looks for paid roles that can bring you closer to founders, company building, ownership and impact. It also tracks companies and people worth knowing.</p></div><div class="radar-intro-note"><strong>Daily research → Career OS</strong><span>Verified discoveries are written into your private workspace. This page reads directly from your Career OS database.</span></div></section>'+
+ '<div class="radar-stats"><div><small>New job records</small><strong>'+jobs.length+'</strong></div><div><small>Companies to follow</small><strong>'+companies.length+'</strong></div><div><small>People to know</small><strong>'+people.length+'</strong></div><div><small>Research rhythm</small><strong>Daily</strong></div></div>'+
+ '<div class="radar-tabs">'+[['jobs','New jobs',jobs.length],['companies','Companies',companies.length],['people','People',people.length]].map(x=>'<button class="radar-tab '+(tab===x[0]?"active":"")+'" data-radar-tab="'+x[0]+'">'+x[1]+' <span>'+x[2]+'</span></button>').join("")+'</div>'+content+
+ '<p class="radar-footnote">Only records tagged by the daily radar appear here. Your existing saved opportunities remain in the main Opportunity Pipeline.</p>';
+ document.querySelectorAll("[data-radar-tab]").forEach(b=>b.onclick=()=>{state.supervisorTab=b.dataset.radarTab;supervisor()});
+ bindAction("radar-refresh",()=>supervisor());
+ document.querySelectorAll("[data-open-job]").forEach(b=>b.onclick=()=>jobDetail(b.dataset.openJob));
+}
 async function jobs(){const d=await allTables(["opportunities","applications","evidence"]);$("job-count").textContent=d.opportunities.length||"";const q=state.search.toLowerCase();const list=d.opportunities.filter(j=>(state.jobStatus==="all"||normalizeOpportunityStatus(j.status)===state.jobStatus)&&[j.title,j.company,j.location,j.status,j.notes].join(" ").toLowerCase().includes(q)).sort((a,b)=>(deepOf(b)?1:0)-(deepOf(a)?1:0));$("page-content").innerHTML=heading("jobs",addButton("+ Add opportunity","new-job"))+
  '<div class="card"><div class="section-toolbar" style="margin-top:0"><h2>Your pipeline <span class="tag">'+d.opportunities.length+'</span></h2><input class="search-input" id="job-search" placeholder="Search roles, companies…" value="'+esc(state.search)+'"></div><div class="tabs">'+["all",...jobStatuses].map(s=>'<button class="tab '+(state.jobStatus===s?"active":"")+'" data-status="'+s+'">'+(s==="all"?"All":opportunityStatusLabel(s))+'</button>').join("")+'</div><div class="table-wrap"><table class="data-table"><thead><tr><th>ROLE / COMPANY</th><th>LOCATION</th><th>JOB DESCRIPTION</th><th>FIT</th><th>STATUS</th><th></th></tr></thead><tbody>'+(list.length?list.map(j=>'<tr><td><strong>'+esc(j.title)+'</strong><p>'+esc(j.company||"")+'</p></td><td>'+esc(j.location||"—")+'</td><td><span class="tag '+(String(j.job_description||j.description||"").length>=650?"good":"warn")+'">'+(String(j.job_description||j.description||"").length>=650?"JD saved":"JD incomplete")+'</span></td><td>'+(deepOf(j)?.verdict?verdictTag(deepOf(j).verdict):j.fit_score!=null?Math.round(j.fit_score)+"/100":'<span class="tag">Not scored</span>')+'</td><td><span class="tag">'+esc(opportunityStatusLabel(j.status))+'</span></td><td><button class="button small" data-open-job="'+j.id+'">Open</button></td></tr>').join(""):'<tr><td colspan="6">'+empty("No matching opportunities","Add a role or paste a job description to begin.")+'</td></tr>')+'</tbody></table></div></div>';
  $("job-search").oninput=e=>{state.search=e.target.value;const pos=e.target.selectionStart;jobs().then(()=>{const x=$("job-search");x.focus();x.setSelectionRange(pos,pos)})};
