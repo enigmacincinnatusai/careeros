@@ -366,23 +366,37 @@ async function research(){
  const questions={companies:[["pays","Who pays, and for what"],["competitors","Competitors"],["news","Recent funding or news"],["why_me","Why me, in one sentence"]],people:[["built","What they built"],["money","How it makes money"],["first_users","How they got their first users"],["copy","One thing I want to copy"]]};
  const kept=r=>r.metadata?.keep===true;
  const box=(table,r,key,label,value)=>'<div class="field" style="margin-top:10px"><label>'+label+'</label><textarea rows="2" style="min-height:0" data-q="'+table+':'+r.id+':'+key+'">'+esc(value||"")+'</textarea></div>';
- const take=(table,r)=>questions[table].map(([k,l])=>box(table,r,k,l,r.metadata?.research?.[k])).join("")+box(table,r,"notes","My take",r.notes)+'<button class="button small primary" data-save-take="'+table+':'+r.id+'">Save</button>'+(table==="companies"?' <button class="button small" data-keep="'+r.id+'">'+(kept(r)?"★ Kept (remove)":"☆ Keep")+'</button>':"");
  $("page-content").innerHTML=heading("research",'<button class="button" data-add-company>+ Company</button><button class="button" data-add-person>+ Person</button>')+
  '<div class="button-row" style="margin-bottom:14px"><input class="search-input" id="research-search" placeholder="Search companies, jobs, people, my takes…" value="'+esc(state.researchSearch||"")+'">'+[["kept","★ Kept"],["applied","Applied"],["all","All"]].map(f=>'<button class="button small" data-filter="'+f[0]+'">'+f[1]+'</button>').join("")+'</div>'+
- '<div class="grid"><section class="card col-8"><div class="card-header"><h2>Companies</h2><span class="tag" id="company-count"></span></div><div class="list" id="company-list"></div></section>'+
- '<section class="card col-4"><div class="card-header"><h2>People I follow</h2></div><div class="list" id="people-list"></div></section></div>'+
+ '<div class="card-header"><h2>Companies</h2><span class="tag" id="company-count"></span></div><div id="company-list"></div>'+
+ '<div class="card-header" style="margin-top:22px"><h2>People I follow</h2></div><div id="people-list"></div>'+
  '<details class="card" style="margin-top:15px"><summary style="cursor:pointer">Notes ('+notes.length+')</summary><div class="list">'+notes.map(n=>'<div class="list-row"><div><h3>'+esc(n.title||"Untitled note")+'</h3><p>'+esc((n.content||"").slice(0,300))+'</p></div><button class="text-link" data-edit-note="'+n.id+'">Open</button></div>').join("")+'</div><button class="button small" data-action="add-note">+ Note</button></details>';
+ const card=(attr,title,sub,text,tag)=>'<button type="button" class="card" '+attr+' style="text-align:left;cursor:pointer;font:inherit;color:inherit"><strong>'+esc(title)+'</strong> '+tag+'<br><small>'+esc(sub||"")+'</small><p style="margin:8px 0 0">'+esc(text||"")+'</p></button>';
+ const cards=html=>'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">'+html+'</div>';
  const draw=()=>{
   const q=(state.researchSearch||"").toLowerCase(),f=state.researchFilter||"kept";
   const has=(...v)=>v.join(" ").toLowerCase().includes(q);
   const cs=d.companies.filter(c=>(q||f==="all"||(f==="applied"?applied(c):kept(c)))&&has(c.name,c.industry,c.description,c.business_model,c.notes,...jobsOf(c).map(o=>o.title))).sort((x,y)=>String(x.name).localeCompare(String(y.name)));
   $("company-count").textContent=cs.length;
-  $("company-list").innerHTML=cs.map(c=>'<details class="list-row" style="display:block"><summary style="cursor:pointer"><strong>'+esc(c.name)+'</strong> · '+esc(c.industry||"")+' '+(kept(c)?'★ ':"")+(applied(c)?'<span class="tag good">Applied</span>':"")+'<br><small>'+esc(c.description||"")+'</small></summary>'+companyAbout({...c,description:null})+jobsOf(c).map(o=>'<p style="margin:6px 0"><button class="text-link" data-open-job="'+o.id+'">'+esc(o.title)+' →</button> <span class="tag">'+esc(String(o.status||"").replaceAll("_"," "))+'</span></p>').join("")+take("companies",c)+'</details>').join("")||empty("Nothing here yet","Search a company, then press ☆ Keep.");
+  $("company-list").innerHTML=cs.length?cards(cs.map(c=>card('data-company="'+c.id+'"',c.name,c.industry,c.description,(kept(c)?'★ ':"")+(applied(c)?'<span class="tag good">Applied</span>':""))).join("")):empty("Nothing here yet","Search a company, open it, then press ☆ Keep.");
   const ps=d.people.filter(p=>has(p.full_name,p.role,p.bio,p.notes));
-  $("people-list").innerHTML=ps.map(p=>'<details class="list-row" style="display:block"><summary style="cursor:pointer"><strong>'+esc(p.full_name)+'</strong><br><small>'+esc(p.role||"")+'</small></summary><p>'+esc(p.bio||"")+'</p>'+(/^https?:\/\//.test(p.source_url||"")?'<a class="text-link" href="'+esc(p.source_url)+'" target="_blank" rel="noopener">Source ↗</a>':"")+take("people",p)+'</details>').join("")||empty("No people yet","Add founders and creators you like.");
-  document.querySelectorAll("[data-open-job]").forEach(b=>b.onclick=()=>openJobPage(b.dataset.openJob,"job"));
-  document.querySelectorAll("[data-save-take]").forEach(b=>b.onclick=async()=>{const [t,id]=b.dataset.saveTake.split(":");const r=d[t].find(x=>x.id===id),research={...(r.metadata?.research||{})};let notes=r.notes;document.querySelectorAll('[data-q^="'+t+':'+id+':"]').forEach(x=>{const k=x.dataset.q.split(":")[2],v=x.value.trim();if(k==="notes")notes=v||null;else research[k]=v});const patch={notes,metadata:{...(r.metadata||{}),research}};const {error}=await db.from(t).update(patch).eq("id",id);if(error){toast(error.message);return}Object.assign(r,patch);toast("Saved")});
-  document.querySelectorAll("[data-keep]").forEach(b=>b.onclick=async()=>{const r=d.companies.find(x=>x.id===b.dataset.keep),metadata={...(r.metadata||{}),keep:!kept(r)};const {error}=await db.from("companies").update({metadata}).eq("id",r.id);if(error){toast(error.message);return}r.metadata=metadata;draw()});
+  $("people-list").innerHTML=ps.length?cards(ps.map(p=>card('data-person="'+p.id+'"',p.full_name,p.role,p.bio,"")).join("")):empty("No people yet","Add founders and creators you like.");
+  document.querySelectorAll("[data-company]").forEach(b=>b.onclick=()=>openRecord("companies",b.dataset.company));
+  document.querySelectorAll("[data-person]").forEach(b=>b.onclick=()=>openRecord("people",b.dataset.person));
+ };
+ const close=()=>{$("modal-root").innerHTML="";document.body.classList.remove("jp-open");draw()};
+ const openRecord=(t,id)=>{
+  const r=d[t].find(x=>x.id===id),company=t==="companies",link=company?r.website||r.source_url:r.linkedin_url||r.source_url;
+  const facts=company?'<h2>What they do</h2>'+companyAbout(r)+(jobsOf(r).length?'<h3>Jobs there</h3>'+jobsOf(r).map(o=>'<p><button class="text-link" data-open-job="'+o.id+'">'+esc(o.title)+' →</button> <span class="tag">'+esc(String(o.status||"").replaceAll("_"," "))+'</span></p>').join(""):"")+(d.people.some(p=>p.company_id===r.id)?'<h3>People</h3>'+d.people.filter(p=>p.company_id===r.id).map(p=>'<p><button class="text-link" data-person="'+p.id+'">'+esc(p.full_name)+' →</button> '+esc(p.role||"")+'</p>').join(""):""):'<h2>Who they are</h2><p>'+esc(r.bio||"")+'</p>';
+  document.body.classList.add("jp-open");
+  $("modal-root").innerHTML='<div class="jp"><header class="jp-top"><button class="button" id="rec-back">← Back</button><div class="jp-title"><strong>'+esc(company?r.name:r.full_name)+'</strong><span>'+esc((company?r.industry:r.role)||"")+'</span></div>'+(company?'<button class="button" id="rec-keep">'+(kept(r)?"★ Kept (remove)":"☆ Keep")+'</button>':"")+(/^https?:\/\//.test(link||"")?'<a class="button" href="'+esc(link)+'" target="_blank" rel="noopener">'+(company?"Website":"Profile")+' ↗</a>':"")+'</header><main class="jp-body"><section class="jp-col card">'+facts+'</section><section class="jp-col card"><h2>My research</h2>'+questions[t].map(([k,l])=>box(t,r,k,l,r.metadata?.research?.[k])).join("")+box(t,r,"notes","My take",r.notes)+'<button class="button primary" id="rec-save">Save</button></section></main></div>';
+  const collect=()=>{const research={...(r.metadata?.research||{})};let notes=r.notes;document.querySelectorAll("[data-q]").forEach(x=>{const k=x.dataset.q.split(":")[2],v=x.value.trim();if(k==="notes")notes=v||null;else research[k]=v});return {notes,metadata:{...(r.metadata||{}),research}}};
+  const write=async patch=>{const {error}=await db.from(t).update(patch).eq("id",id);if(error){toast(error.message);return false}Object.assign(r,patch);toast("Saved");return true};
+  $("rec-back").onclick=close;
+  $("rec-save").onclick=()=>write(collect());
+  if(company)$("rec-keep").onclick=async()=>{const patch=collect();patch.metadata.keep=!kept(r);if(await write(patch))openRecord(t,id)};
+  document.querySelectorAll("#modal-root [data-person]").forEach(b=>b.onclick=()=>openRecord("people",b.dataset.person));
+  document.querySelectorAll("#modal-root [data-open-job]").forEach(b=>b.onclick=()=>{close();openJobPage(b.dataset.openJob,"job")});
  };
  draw();
  $("research-search").oninput=e=>{state.researchSearch=e.target.value;draw()};
